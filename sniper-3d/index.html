@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>3D 저격 작전 - SNIPER OPS</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden; user-select: none;
+    font-family: Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
+  canvas { display: block; }
+  .hud { position: fixed; background: rgba(0, 0, 0, .45); padding: 8px 12px; border-radius: 8px; font-weight: 700; pointer-events: none; }
+  #tl { left: 14px; top: 14px; line-height: 1.6; }
+  #tr { right: 14px; top: 14px; text-align: right; line-height: 1.6; }
+  #bl { left: 14px; bottom: 14px; width: 280px; }
+  #br { right: 14px; bottom: 14px; text-align: right; line-height: 1.6; }
+  .bar { height: 10px; background: #2a2a2a; border-radius: 5px; overflow: hidden; margin-top: 6px; }
+  .bar > i { display: block; height: 100%; width: 100%; background: #6fe08a; transition: width .15s; }
+  #msg { position: fixed; left: 50%; top: 22%; transform: translateX(-50%); font-size: 22px; font-weight: 800;
+    text-shadow: 0 2px 8px #000; pointer-events: none; opacity: 0; white-space: nowrap; }
+  #cross { position: fixed; left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; pointer-events: none; }
+  #cross::before, #cross::after { content: ""; position: absolute; background: rgba(255,255,255,.85); }
+  #cross::before { left: 6px; top: 0; width: 2px; height: 14px; }
+  #cross::after { top: 6px; left: 0; height: 2px; width: 14px; }
+  #scope { position: fixed; inset: 0; display: none; pointer-events: none;
+    background: radial-gradient(circle at 50% 50%, transparent 0, transparent 240px, rgba(0,0,0,.97) 242px); }
+  #scope .line { position: absolute; background: rgba(0,0,0,.9); }
+  #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle, transparent 45%, rgba(255,0,0,.75) 100%); }
+  #ov { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0, 0, 0, .72); z-index: 10; }
+  .box { width: min(640px, 94vw); max-height: 92vh; overflow: auto; background: #111826; border: 1px solid #2a3450;
+    border-radius: 16px; padding: 22px; }
+  .box h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .08em; color: #ffd166; }
+  .sub { color: #a9b3c9; font-size: 13px; line-height: 1.7; margin-bottom: 12px; }
+  .tabs { display: flex; gap: 8px; margin: 14px 0; }
+  .tab { flex: 1; padding: 10px; border: 1px solid #2a3450; border-radius: 10px; background: #182235; color: #cfd6e6;
+    font-weight: 800; cursor: pointer; }
+  .tab.on { background: #ffd166; color: #111; border-color: #ffd166; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #1f2a40; }
+  .row small { color: #8f9ab3; display: block; margin-top: 3px; font-size: 12px; }
+  .btn { padding: 9px 14px; border: 0; border-radius: 9px; font-weight: 800; cursor: pointer; background: #ffd166; color: #111; white-space: nowrap; }
+  .btn.ghost { background: #2a3450; color: #eee; }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .go { width: 100%; margin-top: 16px; padding: 14px; font-size: 18px; }
+  .medal { opacity: .4; }
+  .medal.got { opacity: 1; color: #ffd166; }
+</style>
+</head>
+<body>
+<div id="scope">
+  <div class="line" style="left:0;right:0;top:50%;height:1px;"></div>
+  <div class="line" style="top:0;bottom:0;left:50%;width:1px;"></div>
+</div>
+<div id="cross"></div>
+<div id="hurt"></div>
+<div id="msg"></div>
+
+<div id="tl" class="hud">
+  <div id="missionTxt">MISSION 1</div>
+  <div id="killTxt">처치 0 / 0</div>
+  <div id="timeTxt">시간 120</div>
+</div>
+<div id="tr" class="hud">
+  <div id="coinTxt">코인 0</div>
+  <div id="rankTxt">이병</div>
+  <div id="gunTxt"></div>
+</div>
+<div id="bl" class="hud">
+  <div id="hpTxt">HP 100</div>
+  <div class="bar"><i id="hpBar"></i></div>
+</div>
+<div id="br" class="hud">
+  <div id="ammoTxt">탄 5 / 5</div>
+  <div id="grenTxt">수류탄 0 (G)</div>
+  <div id="windTxt">바람 0</div>
+  <div style="font-weight:500;font-size:12px;color:#aab">우클릭 조준 · Shift 숨참기 · R 재장전</div>
+</div>
+
+<div id="ov"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // ---------- 데이터 ----------
+  const SAVE_KEY = 'sniper3d_v1';
+  const DEF = {
+    coins: 0, honor: 0, owned: ['M24'], gun: 'M24', armor: 0, sway: 0, grenades: 3, mission: 1,
+    medals: [], stats: { kills: 0, headshots: 0, grenadeKills: 0, clears: 0, cleanClears: 0 }
+  };
+  let S = loadSave();
+  function loadSave() {
+    try { return Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
+    catch (e) { return JSON.parse(JSON.stringify(DEF)); }
+  }
+  function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
+
+  const GUNS = {
+    M24: { name: 'M24 저격총', price: 0, dmg: 100, mag: 5, reload: 2.2, zoom: 6 },
+    SR25: { name: 'SR-25 정밀총', price: 800, dmg: 120, mag: 6, reload: 2.0, zoom: 7 },
+    M82: { name: 'M82 바렛', price: 2000, dmg: 200, mag: 4, reload: 2.8, zoom: 9 }
+  };
+  const RANKS = [[0, '이병'], [100, '일병'], [300, '상병'], [700, '병장'], [1200, '하사'], [2000, '중사'],
+    [3000, '상사'], [4500, '소위'], [6500, '중위'], [9000, '대위'], [12000, '소령']];
+  const MEDALS = [
+    { id: 'first', name: '첫 명중', desc: '적 1명 처치', ok: s => s.kills >= 1 },
+    { id: 'hs50', name: '헤드샷 마스터', desc: '헤드샷 누적 50회', ok: s => s.headshots >= 50 },
+    { id: 'gren10', name: '수류탄 전문가', desc: '수류탄으로 10명 처치', ok: s => s.grenadeKills >= 10 },
+    { id: 'clean3', name: '민간인 보호', desc: '민간인 피해 없이 작전 성공 3회', ok: s => s.cleanClears >= 3 },
+    { id: 'clear5', name: '베테랑', desc: '작전 5회 성공', ok: s => s.clears >= 5 }
+  ];
+  function rankInfo(h) {
+    let i = 0;
+    while (i < RANKS.length - 1 && h >= RANKS[i + 1][0]) i++;
+    const nx = RANKS[i + 1];
+    return { name: RANKS[i][1], base: RANKS[i][0], next: nx ? nx[0] : null, nextName: nx ? nx[1] : null };
+  }
+  const maxHP = () => 100 + 30 * S.armor;
+
+  // ---------- 씬 ----------
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setSize(innerWidth, innerHeight);
+  document.body.prepend(renderer.domElement);
+  const cvs = renderer.domElement;
+
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x9fb8d6);
+  scene.fog = new THREE.Fog(0x9fb8d6, 70, 260);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+  scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3b4a2a, 0.9));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.8);
+  sun.position.set(40, 80, 30);
+  scene.add(sun);
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x52703a }));
+  ground.rotation.x = -Math.PI / 2;
+  scene.add(ground);
+
+  const M = c => new THREE.MeshLambertMaterial({ color: c });
+  const obstacleMeshes = [];
+  const obstacleBoxes = [];
+  function addObs(x, z, w, h, d, col, rotY = 0) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), M(col));
+    m.position.set(x, h / 2, z);
+    m.rotation.y = rotY;
+    scene.add(m);
+    m.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(m).expandByScalar(0.5);
+    obstacleMeshes.push(m);
+    obstacleBoxes.push(b);
+  }
+  for (let i = 0; i < 55; i++) {
+    const x = rnd(-170, 170), z = rnd(-170, 170);
+    if (Math.hypot(x, z) < 14) continue;
+    const k = Math.random();
+    if (k < 0.5) addObs(x, z, 1.6, 1.6, 1.6, 0x6e5a3a, rnd(0, 3));
+    else if (k < 0.8) addObs(x, z, rnd(5, 9), 2.2, 0.8, 0x7d7d70, rnd(0, 3));
+    else addObs(x, z, rnd(2, 3), rnd(2, 4), rnd(2, 3), 0x555a60, rnd(0, 3));
+  }
+  const blockedAt = p => obstacleBoxes.some(b => b.containsPoint(V(p.x, 0.5, p.z)));
+
+  function makeSoldier(shirt, civ) {
+    const g = new THREE.Group();
+    const add = (geo, col, x, y, z, part) => {
+      const m = new THREE.Mesh(geo, M(col));
+      m.position.set(x, y, z);
+      m.userData.part = part;
+      g.add(m);
+      return m;
+    };
+    const legL = add(new THREE.BoxGeometry(0.32, 0.8, 0.34), 0x2b3322, -0.2, 0.4, 0, 'body');
+    const legR = add(new THREE.BoxGeometry(0.32, 0.8, 0.34), 0x2b3322, 0.2, 0.4, 0, 'body');
+    add(new THREE.BoxGeometry(0.8, 0.9, 0.46), shirt, 0, 1.25, 0, 'body');
+    add(new THREE.SphereGeometry(0.23, 14, 10), 0xe2b48c, 0, 1.85, 0, 'head');
+    add(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), civ ? 0x161616 : 0x333d2a, 0, 1.92, 0, 'head');
+    add(new THREE.BoxGeometry(0.12, 0.14, 1.25), 0x1e1e1e, 0.3, 1.2, -0.45, 'body');
+    g.userData.legs = [legL, legR];
+    return g;
+  }
+
+  const P = { g: makeSoldier(0x5b6e4a, false), hp: 100, walkT: 0 };
+  scene.add(P.g);
+
+  // ---------- 상태 ----------
+  let state = 'menu';
+  let yaw = 0, pitch = 0.05, ads = false, breathing = false, breathT = 0;
+  let swayX = 0, swayY = 0, wind = 0, t = 0;
+  let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
+  let timeLeft = 0, ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
+  let units = [], grenades = [], fxs = [];
+  const keys = {};
+  let locked = false;
+  const aimTarget = V(0, 0, 0);
+  const raycaster = new THREE.Raycaster();
+
+  function dirFromAngles(y, p) {
+    return V(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
+  }
+
+  // ---------- 유닛 ----------
+  function spawnUnit(civ) {
+    const g = makeSoldier(civ ? 0x8fd3ff : 0x6b5a3a, civ);
+    const a = rnd(0, Math.PI * 2), r = rnd(45, 90);
+    g.position.set(clamp(P.g.position.x + Math.cos(a) * r, -170, 170), 0, clamp(P.g.position.z + Math.sin(a) * r, -170, 170));
+    const u = { g, civ, hp: civ ? 1 : 100, dead: false, dyingT: 0, cool: rnd(1, 2.2), target: V(0, 0, 0) };
+    g.traverse(o => { if (o.isMesh) o.userData.unit = u; });
+    pickTarget(u);
+    units.push(u);
+    scene.add(g);
+  }
+  function pickTarget(u) {
+    u.target.set(clamp(u.g.position.x + rnd(-25, 25), -170, 170), 0, clamp(u.g.position.z + rnd(-25, 25), -170, 170));
+  }
+  function aliveEnemies() { return units.filter(u => !u.dead && !u.civ).length; }
+  function aliveCivs() { return units.filter(u => !u.dead && u.civ).length; }
+  function unitMeshes() {
+    const arr = [];
+    for (const u of units) if (!u.dead) u.g.traverse(o => { if (o.isMesh) arr.push(o); });
+    return arr;
+  }
+
+  function killUnit(u, fromGren) {
+    if (u.dead) return;
+    u.dead = true;
+    u.dyingT = 0;
+    if (u.civ) { civKills++; toast('민간인 사살! 명예 -50'); }
+    else {
+      kills++;
+      if (fromGren) grenadeKills++;
+      toast(fromGren ? '수류탄 처치!' : '처치!');
+    }
+  }
+  function applyDamage(u, dmg, head, fromGren) {
+    if (u.dead) return;
+    if (u.civ) { killUnit(u, fromGren); return; }
+    u.hp -= dmg;
+    if (u.hp <= 0) {
+      if (head) { headshots++; toast('HEADSHOT!'); }
+      killUnit(u, fromGren);
+    }
+  }
+  function hurtPlayer(d) {
+    if (state !== 'play' || P.hp <= 0) return;
+    P.hp = Math.max(0, P.hp - d);
+    hurtT = 0.3;
+    if (P.hp <= 0) endMission(false);
+  }
+  function clearLine(a, b) {
+    const dir = b.clone().sub(a);
+    const len = dir.length();
+    raycaster.set(a, dir.normalize());
+    const hit = raycaster.intersectObjects(obstacleMeshes, false)[0];
+    return !hit || hit.distance > len;
+  }
+
+  // ---------- 효과 ----------
+  function addFx(o, life, fn) { fxs.push({ o, t: 0, life, fn }); scene.add(o); }
+  function tracer(a, b, color = 0xffe08a) {
+    const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color }));
+    addFx(line, 0.12, null);
+  }
+  function dust(p) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshBasicMaterial({ color: 0xc8aa78, transparent: true, opacity: 0.8 }));
+    m.position.copy(p);
+    addFx(m, 0.35, k => { m.scale.setScalar(1 + k * 3); m.material.opacity = 0.8 * (1 - k); });
+  }
+  function explode(p) {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 10), new THREE.MeshBasicMaterial({ color: 0xffa030, transparent: true, opacity: 0.85 }));
+    m.position.copy(p);
+    addFx(m, 0.5, k => { m.scale.setScalar(0.5 + k * 7); m.material.opacity = 0.85 * (1 - k); });
+    for (const u of units) {
+      if (u.dead) continue;
+      const d = p.distanceTo(u.g.position.clone().add(V(0, 1, 0)));
+      if (d < 7) applyDamage(u, 150 * (1 - d / 7) + 40, false, true);
+    }
+    const dp = p.distanceTo(P.g.position.clone().add(V(0, 1, 0)));
+    if (dp < 4) hurtPlayer(35 * (1 - dp / 4));
+  }
+
+  // ---------- 플레이어 행동 ----------
+  function shotDir() {
+    const d = aimTarget.clone().sub(camera.position).normalize();
+    const right = new THREE.Vector3().crossVectors(d, V(0, 1, 0)).normalize();
+    d.addScaledVector(right, wind * 0.012 + swayX);
+    d.addScaledVector(V(0, 1, 0), swayY);
+    return d.normalize();
+  }
+  function toast(text) { $('msg').textContent = text; msgT = 1.3; }
+
+  function reload() {
+    const g = GUNS[S.gun];
+    if (reloadT > 0 || ammo >= g.mag) return;
+    reloadT = g.reload;
+    toast('재장전 중...');
+  }
+
+  function fire() {
+    if (state !== 'play' || reloadT > 0 || P.hp <= 0) return;
+    const g = GUNS[S.gun];
+    if (ammo <= 0) { reload(); return; }
+    ammo--;
+    pitch = clamp(pitch + 0.012, -0.45, 0.55);
+
+    const origin = camera.position.clone();
+    const dir = shotDir();
+    raycaster.set(origin, dir);
+    const ob = raycaster.intersectObjects(obstacleMeshes, false)[0];
+    const en = raycaster.intersectObjects(unitMeshes(), false)[0];
+    let end;
+    if (en && (!ob || en.distance < ob.distance)) {
+      end = en.point;
+      const head = en.object.userData.part === 'head';
+      applyDamage(en.object.userData.unit, head ? g.dmg * 2 : g.dmg * 0.6, head, false);
+    } else if (ob) {
+      end = ob.point;
+      dust(end);
+    } else {
+      end = origin.clone().addScaledVector(dir, 300);
+    }
+    tracer(origin.clone().addScaledVector(dir, 1.2), end);
+
+    wind = rnd(-1, 1) * Math.min(1.2, 0.4 + 0.1 * S.mission);
+    if (ammo <= 0) reload();
+  }
+
+  function throwGrenade() {
+    if (state !== 'play' || S.grenades <= 0 || P.hp <= 0) return;
+    S.grenades--;
+    save();
+    const m = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), M(0x3d5c2e));
+    m.position.copy(camera.position).addScaledVector(dirFromAngles(yaw, pitch), 1);
+    scene.add(m);
+    const v = aimTarget.clone().sub(camera.position).normalize().multiplyScalar(16);
+    v.y += 5;
+    grenades.push({ m, v, t: 2.2 });
+  }
+
+  // ---------- 미션 ----------
+  function clearUnits() {
+    for (const u of units) scene.remove(u.g);
+    units = [];
+    for (const g of grenades) scene.remove(g.m);
+    grenades = [];
+  }
+
+  function startMission() {
+    clearUnits();
+    const g = GUNS[S.gun];
+    kills = headshots = grenadeKills = civKills = 0;
+    quota = 5 + S.mission * 3;
+    timeLeft = 120;
+    P.hp = maxHP();
+    P.g.position.set(0, 0, 0);
+    yaw = 0; pitch = 0.05; wind = 0;
+    ammo = g.mag; reloadT = 0; spawnT = 1.5; hurtT = 0;
+    for (let i = 0; i < Math.min(2 + S.mission, 6); i++) spawnUnit(false);
+    if (S.mission >= 2) for (let i = 0; i < 1 + Math.floor(S.mission / 3); i++) spawnUnit(true);
+    state = 'play';
+    ov.style.display = 'none';
+    cvs.requestPointerLock();
+    toast(`작전 ${S.mission} 시작 - 적 ${quota}명 처치`);
+  }
+
+  function endMission(clear) {
+    if (state !== 'play') return;
+    state = 'over';
+    ads = false;
+    document.exitPointerLock();
+    const coins = kills * 20 + headshots * 30 + (clear ? 150 * S.mission : 0);
+    const honorDelta = kills * 10 + headshots * 25 + (clear ? 100 * S.mission : 0) - civKills * 50;
+    S.coins += coins;
+    S.honor = Math.max(0, S.honor + honorDelta);
+    S.stats.kills += kills;
+    S.stats.headshots += headshots;
+    S.stats.grenadeKills += grenadeKills;
+    const newMedals = [];
+    if (clear) {
+      S.stats.clears++;
+      if (civKills === 0) S.stats.cleanClears++;
+      S.mission++;
+    }
+    for (const m of MEDALS) {
+      if (!S.medals.includes(m.id) && m.ok(S.stats)) {
+        S.medals.push(m.id);
+        S.honor += 200;
+        newMedals.push(m.name);
+      }
+    }
+    save();
+    showOverlay(`
+      <div class="box">
+        <h1>${clear ? '작전 성공' : '작전 실패'}</h1>
+        <div class="sub">처치 ${kills} · 헤드샷 ${headshots} · 민간인 사살 ${civKills}</div>
+        <div class="row"><span>획득 코인</span><b>+${coins}</b></div>
+        <div class="row"><span>명예 변동</span><b>${honorDelta >= 0 ? '+' : ''}${honorDelta}</b></div>
+        ${newMedals.length ? `<div class="row"><span>새 훈장</span><b style="color:#ffd166">${newMedals.join(', ')} (+200 명예)</b></div>` : ''}
+        <button class="btn go" data-act="tab-mission">작전 화면으로</button>
+      </div>`);
+  }
+
+  // ---------- 업데이트 ----------
+  function update(dt) {
+    t += dt;
+    msgT -= dt;
+    hurtT -= dt;
+    timeLeft -= dt;
+    if (timeLeft <= 0) { timeLeft = 0; endMission(false); return; }
+    if (kills >= quota) { endMission(true); return; }
+
+    if (reloadT > 0) {
+      reloadT -= dt;
+      if (reloadT <= 0) { reloadT = 0; ammo = GUNS[S.gun].mag; toast('재장전 완료'); }
+    }
+
+    // 호흡
+    breathing = ads && keys.ShiftLeft || ads && keys.ShiftRight;
+    breathT = breathing ? breathT + dt : Math.max(0, breathT - dt * 2);
+
+    // 이동
+    const f = V(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const r = V(Math.cos(yaw), 0, -Math.sin(yaw));
+    const mv = V(0, 0, 0);
+    if (keys.KeyW) mv.add(f);
+    if (keys.KeyS) mv.sub(f);
+    if (keys.KeyD) mv.add(r);
+    if (keys.KeyA) mv.sub(r);
+    const moving = mv.lengthSq() > 0;
+    if (moving) {
+      mv.normalize().multiplyScalar((ads ? 1.4 : 4.2) * dt);
+      const nx = P.g.position.clone().add(V(mv.x, 0, 0));
+      if (!blockedAt(nx)) P.g.position.x = clamp(nx.x, -175, 175);
+      const nz = P.g.position.clone().add(V(0, 0, mv.z));
+      if (!blockedAt(nz)) P.g.position.z = clamp(nz.z, -175, 175);
+      P.walkT += dt * 8;
+    }
+    P.g.rotation.y = yaw;
+    const [legL, legR] = P.g.userData.legs;
+    const sw = moving ? Math.sin(P.walkT) * 0.6 : 0;
+    legL.rotation.x = sw;
+    legR.rotation.x = -sw;
+
+    // 흔들림
+    const g = GUNS[S.gun];
+    let amp = (ads ? 0.0045 : 0.012) * (1 - 0.2 * S.sway) * (moving ? 1.6 : 1);
+    if (ads && breathing) amp *= Math.min(1.2, 0.25 + 0.3 * breathT);
+    swayX = amp * (Math.sin(t * 2.1) * 0.7 + Math.sin(t * 5.3 + 1.3) * 0.3);
+    swayY = amp * 0.8 * (Math.cos(t * 1.7) * 0.6 + Math.sin(t * 4.1) * 0.4);
+
+    // 카메라
+    const pivot = P.g.position.clone().add(V(0, 1.5, 0));
+    const dist = ads ? 1.1 : 3.2;
+    camera.position.copy(pivot)
+      .addScaledVector(r, ads ? 0.35 : 0.7)
+      .addScaledVector(f, -dist)
+      .add(V(0, ads ? 0.15 : 0.6, 0));
+    aimTarget.copy(pivot).addScaledVector(dirFromAngles(yaw, pitch), 200);
+    camera.lookAt(aimTarget);
+    const targetFov = ads ? 60 / (g.zoom * 0.4) : 60;
+    camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
+    camera.updateProjectionMatrix();
+
+    // 적 AI
+    spawnT -= dt;
+    if (spawnT <= 0) {
+      if (aliveEnemies() < Math.min(3 + S.mission, 10)) spawnUnit(false);
+      if (S.mission >= 2 && aliveCivs() < 2 && Math.random() < 0.5) spawnUnit(true);
+      spawnT = rnd(3, 5);
+    }
+    for (const u of units) {
+      if (u.dead) { u.dyingT += dt; u.g.rotation.x = Math.min(Math.PI / 2, u.dyingT * 3); continue; }
+      const toT = u.target.clone().sub(u.g.position); toT.y = 0;
+      const d = toT.length();
+      if (d < 1) pickTarget(u);
+      else {
+        toT.normalize();
+        u.g.position.addScaledVector(toT, (u.civ ? 0.8 : 1.8) * dt);
+        u.g.rotation.y = Math.atan2(-toT.x, -toT.z);
+      }
+      if (!u.civ) {
+        u.cool -= dt;
+        const dp = u.g.position.distanceTo(P.g.position);
+        if (u.cool <= 0 && dp < 70) {
+          u.cool = rnd(1.6, 2.6);
+          const from = u.g.position.clone().add(V(0, 1.5, 0));
+          const to = P.g.position.clone().add(V(0, 1.2, 0));
+          if (clearLine(from, to)) {
+            tracer(from, to, 0xff6666);
+            if (Math.random() < (dp < 25 ? 0.45 : 0.3)) hurtPlayer(rnd(6, 12));
+          }
+        }
+      }
+    }
+    units = units.filter(u => !(u.dead && u.dyingT > 2.5) || (scene.remove(u.g), false));
+
+    // 수류탄
+    for (let i = grenades.length - 1; i >= 0; i--) {
+      const gr = grenades[i];
+      gr.v.y -= 18 * dt;
+      gr.m.position.addScaledVector(gr.v, dt);
+      if (gr.m.position.y < 0.14) {
+        gr.m.position.y = 0.14;
+        gr.v.y *= -0.35; gr.v.x *= 0.6; gr.v.z *= 0.6;
+      }
+      gr.t -= dt;
+      if (gr.t <= 0) {
+        explode(gr.m.position.clone());
+        scene.remove(gr.m);
+        grenades.splice(i, 1);
+      }
+    }
+
+    // 효과 정리
+    for (const fx of fxs) {
+      fx.t += dt;
+      const k = Math.min(1, fx.t / fx.life);
+      if (fx.fn) fx.fn(k);
+      if (fx.t >= fx.life) {
+        scene.remove(fx.o);
+        if (fx.o.geometry) fx.o.geometry.dispose();
+        if (fx.o.material) fx.o.material.dispose();
+        fx.dead = true;
+      }
+    }
+    fxs = fxs.filter(fx => !fx.dead);
+
+    // HUD
+    const mh = maxHP();
+    $('hpTxt').textContent = `HP ${Math.ceil(P.hp)} / ${mh}`;
+    $('hpBar').style.width = (P.hp / mh * 100) + '%';
+    $('missionTxt').textContent = `MISSION ${S.mission}`;
+    $('killTxt').textContent = `처치 ${kills} / ${quota}`;
+    $('timeTxt').textContent = `시간 ${Math.ceil(timeLeft)}`;
+    $('ammoTxt').textContent = reloadT > 0 ? '재장전 중...' : `탄 ${ammo} / ${g.mag}`;
+    $('grenTxt').textContent = `수류탄 ${S.grenades} (G)`;
+    $('windTxt').textContent = `바람 ${wind > 0 ? '→' : '←'} ${Math.abs(wind).toFixed(1)}`;
+    $('hurt').style.opacity = Math.max(0, hurtT / 0.3);
+    $('msg').style.opacity = msgT > 0 ? 1 : 0;
+    $('scope').style.display = ads ? 'block' : 'none';
+    $('cross').style.display = ads ? 'none' : 'block';
+    $('gunTxt').textContent = GUNS[S.gun].name;
+    $('rankTxt').textContent = rankInfo(S.honor).name;
+    $('coinTxt').textContent = `코인 ${S.coins}`;
+  }
+
+  // ---------- 메뉴 ----------
+  const ov = $('ov');
+  function showOverlay(html) {
+    ov.innerHTML = html;
+    ov.style.display = 'flex';
+  }
+  function menuHTML(tab) {
+    const ri = rankInfo(S.honor);
+    const prog = ri.next ? Math.round((S.honor - ri.base) / (ri.next - ri.base) * 100) : 100;
+    const tabs = [['mission', '작전'], ['shop', '상점'], ['honor', '명예']]
+      .map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab-${k}">${l}</button>`).join('');
+    let body = '';
+    if (tab === 'mission') {
+      body = `
+        <div class="sub">
+          ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치 · 제한시간 120초<br>
+          ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.' : ''}
+          <br>조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · Shift 숨참기 · G 수류탄 · R 재장전
+        </div>
+        <button class="btn go" data-act="start">작전 시작</button>`;
+    } else if (tab === 'shop') {
+      const gunRows = Object.keys(GUNS).map(id => {
+        const g = GUNS[id];
+        const owned = S.owned.includes(id);
+        const btn = owned
+          ? `<button class="btn ${S.gun === id ? 'ghost' : ''}" data-act="equip-${id}">${S.gun === id ? '장착 중' : '장착'}</button>`
+          : `<button class="btn" data-act="buy-${id}" ${S.coins < g.price ? 'disabled' : ''}>${g.price}코인</button>`;
+        return `<div class="row"><div>${g.name}<small>데미지 ${g.dmg} · 탄창 ${g.mag} · 배율 ${g.zoom}x</small></div>${btn}</div>`;
+      }).join('');
+      const armorPrice = (S.armor + 1) * 500;
+      const swayPrice = (S.sway + 1) * 600;
+      body = `
+        <div class="sub">보유 코인 ${S.coins}</div>
+        ${gunRows}
+        <div class="row"><div>방탄조끼 (Lv ${S.armor}/3)<small>최대 체력 +30</small></div>
+          <button class="btn" data-act="up-armor" ${S.armor >= 3 || S.coins < armorPrice ? 'disabled' : ''}>${S.armor >= 3 ? 'MAX' : armorPrice + '코인'}</button></div>
+        <div class="row"><div>숨 훈련 (Lv ${S.sway}/2)<small>흔들림 -20%</small></div>
+          <button class="btn" data-act="up-sway" ${S.sway >= 2 || S.coins < swayPrice ? 'disabled' : ''}>${S.sway >= 2 ? 'MAX' : swayPrice + '코인'}</button></div>
+        <div class="row"><div>수류탄 +2 (보유 ${S.grenades})<small>작전 사이 유지</small></div>
+          <button class="btn" data-act="buy-gren" ${S.coins < 300 ? 'disabled' : ''}>300코인</button></div>`;
+    } else {
+      const medals = MEDALS.map(m => `<div class="row medal ${S.medals.includes(m.id) ? 'got' : ''}">
+          <div>${S.medals.includes(m.id) ? '★ ' : '☆ '}${m.name}<small>${m.desc}</small></div></div>`).join('');
+      body = `
+        <div class="sub">명예 ${S.honor} · 계급 ${ri.name}${ri.next ? ` (다음 ${ri.nextName}까지 ${ri.next - S.honor})` : ''}</div>
+        <div class="bar"><i style="width:${prog}%"></i></div>
+        <div class="sub" style="margin-top:12px">누적: 처치 ${S.stats.kills} · 헤드샷 ${S.stats.headshots} · 작전 성공 ${S.stats.clears}</div>
+        ${medals}`;
+    }
+    return `<div class="box">
+      <h1>SNIPER OPS</h1>
+      <div class="sub">계급 <b style="color:#ffd166">${ri.name}</b> · 명예 ${S.honor} · 코인 ${S.coins}</div>
+      <div class="tabs">${tabs}</div>
+      ${body}
+    </div>`;
+  }
+  function openMenu(tab = 'mission') {
+    state = 'menu';
+    showOverlay(menuHTML(tab));
+  }
+  function openPause() {
+    showOverlay(`<div class="box"><h1>일시정지</h1>
+      <div class="sub">작전이 일시정지되었습니다.</div>
+      <button class="btn go" data-act="resume">계속하기</button>
+      <button class="btn go ghost" data-act="quit">작전 포기 (실패 처리)</button></div>`);
+  }
+
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const a = b.dataset.act;
+    if (a === 'start') startMission();
+    else if (a === 'resume') { state = 'play'; ov.style.display = 'none'; cvs.requestPointerLock(); }
+    else if (a === 'quit') endMission(false);
+    else if (a.startsWith('tab-')) openMenu(a.slice(4));
+    else if (a.startsWith('buy-')) {
+      const id = a.slice(4);
+      if (id === 'gren') {
+        if (S.coins >= 300) { S.coins -= 300; S.grenades += 2; save(); }
+      } else if (GUNS[id] && !S.owned.includes(id) && S.coins >= GUNS[id].price) {
+        S.coins -= GUNS[id].price; S.owned.push(id); save();
+      }
+      openMenu('shop');
+    }
+    else if (a.startsWith('equip-')) { S.gun = a.slice(6); save(); openMenu('shop'); }
+    else if (a === 'up-armor') {
+      const p = (S.armor + 1) * 500;
+      if (S.armor < 3 && S.coins >= p) { S.coins -= p; S.armor++; save(); }
+      openMenu('shop');
+    }
+    else if (a === 'up-sway') {
+      const p = (S.sway + 1) * 600;
+      if (S.sway < 2 && S.coins >= p) { S.coins -= p; S.sway++; save(); }
+      openMenu('shop');
+    }
+  });
+
+  // ---------- 입력 ----------
+  document.addEventListener('pointerlockchange', () => {
+    locked = document.pointerLockElement === cvs;
+    if (!locked && state === 'play') {
+      state = 'paused';
+      ads = false;
+      openPause();
+    }
+  });
+  window.addEventListener('mousemove', e => {
+    if (!locked) return;
+    yaw -= e.movementX * 0.0022;
+    pitch = clamp(pitch - e.movementY * 0.0022, -0.45, 0.55);
+  });
+  window.addEventListener('mousedown', e => {
+    if (state !== 'play') return;
+    if (!locked) { cvs.requestPointerLock(); return; }
+    if (e.button === 0) fire();
+    if (e.button === 2) ads = true;
+  });
+  window.addEventListener('mouseup', e => { if (e.button === 2) ads = false; });
+  window.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (e.repeat) return;
+    if (e.code === 'KeyG') throwGrenade();
+    if (e.code === 'KeyR') reload();
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  window.addEventListener('resize', () => {
+    camera.aspect = innerWidth / innerHeight;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  });
+
+  // ---------- 루프 ----------
+  let last = performance.now();
+  function loop(now) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    if (state === 'play') update(dt);
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+
+  // 시작 시 메뉴
+  openMenu('mission');
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
