@@ -2,13 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>3D 저격 작전 - SNIPER OPS</title>
 <style>
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden; user-select: none;
+    -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     font-family: Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
-  canvas { display: block; }
+  canvas { display: block; touch-action: none; }
   .hud { position: fixed; background: rgba(0, 0, 0, .45); padding: 8px 12px; border-radius: 8px; font-weight: 700; pointer-events: none; }
   #tl { left: 14px; top: 14px; line-height: 1.6; }
   #tr { right: 14px; top: 14px; text-align: right; line-height: 1.6; }
@@ -45,6 +46,22 @@
   .go { width: 100%; margin-top: 16px; padding: 14px; font-size: 18px; }
   .medal { opacity: .4; }
   .medal.got { opacity: 1; color: #ffd166; }
+
+  /* 터치 UI */
+  #joyBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; display: none; pointer-events: none;
+    background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.3); z-index: 5; }
+  #joyKnob { position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,255,255,.45); }
+  #tbtns { position: fixed; right: 12px; bottom: 12px; display: none; flex-direction: column; align-items: flex-end; gap: 10px; z-index: 6; }
+  .grid2 { display: grid; grid-template-columns: repeat(3, 60px); gap: 10px; }
+  .tbtn { width: 60px; height: 60px; border-radius: 50%; border: 2px solid rgba(255,255,255,.35);
+    background: rgba(0,0,0,.45); color: #fff; font-weight: 800; font-size: 13px; touch-action: none; }
+  .tbtn.fire { width: 92px; height: 92px; font-size: 16px; background: rgba(210,60,60,.6); }
+  .tbtn.on { background: rgba(255,209,102,.7); color: #111; }
+  body.touch #tbtns { display: flex; }
+  body.touch #br { top: 110px; bottom: auto; }
+  body.touch #bl { top: 170px; bottom: auto; width: 220px; }
+  body:not(.touch) #joyBase, body:not(.touch) #tbtns { display: none !important; }
 </style>
 </head>
 <body>
@@ -74,7 +91,19 @@
   <div id="ammoTxt">탄 5 / 5</div>
   <div id="grenTxt">수류탄 0 (G)</div>
   <div id="windTxt">바람 0</div>
-  <div style="font-weight:500;font-size:12px;color:#aab">우클릭 조준 · Shift 숨참기 · R 재장전</div>
+  <div id="ctrlHint" style="font-weight:500;font-size:12px;color:#aab">우클릭 조준 · Shift 숨참기 · R 재장전</div>
+</div>
+
+<div id="joyBase"><div id="joyKnob"></div></div>
+<div id="tbtns">
+  <button class="tbtn fire" data-tb="fire">발사</button>
+  <div class="grid2">
+    <button class="tbtn" data-tb="ads">조준</button>
+    <button class="tbtn" data-tb="breath">숨</button>
+    <button class="tbtn" data-tb="gren">수류탄</button>
+    <button class="tbtn" data-tb="reload">재장전</button>
+    <button class="tbtn" data-tb="pause">일시정지</button>
+  </div>
 </div>
 
 <div id="ov"></div>
@@ -86,6 +115,13 @@
   const rnd = (a, b) => a + Math.random() * (b - a);
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const V = (x, y, z) => new THREE.Vector3(x, y, z);
+
+  // ---------- 터치 감지 ----------
+  const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (isTouch) {
+    document.body.classList.add('touch');
+    $('ctrlHint').textContent = '왼쪽 드래그 이동 · 오른쪽 드래그 시점';
+  }
 
   // ---------- 데이터 ----------
   const SAVE_KEY = 'sniper3d_v1';
@@ -164,31 +200,95 @@
   }
   const blockedAt = p => obstacleBoxes.some(b => b.containsPoint(V(p.x, 0.5, p.z)));
 
-  function makeSoldier(shirt, civ) {
+  // 캐릭터: kind = 'player' | 'enemy' | 'civ'
+  // 참고 이미지: 베레모, 얼굴 위장 페인트, 지퍼 넥 상의, 위장 바지, 무릎 보호대, 벨트, 허벅지 홀스터, 장갑, 밝은 전투화
+  function makeSoldier(kind) {
+    const civ = kind === 'civ';
+    const soldier = !civ;
     const g = new THREE.Group();
-    const add = (geo, col, x, y, z, part) => {
+    const mesh = (geo, col, x, y, z, part, parent = g) => {
       const m = new THREE.Mesh(geo, M(col));
       m.position.set(x, y, z);
       m.userData.part = part;
-      g.add(m);
+      parent.add(m);
       return m;
     };
-    const legL = add(new THREE.BoxGeometry(0.32, 0.8, 0.34), 0x2b3322, -0.2, 0.4, 0, 'body');
-    const legR = add(new THREE.BoxGeometry(0.32, 0.8, 0.34), 0x2b3322, 0.2, 0.4, 0, 'body');
-    add(new THREE.BoxGeometry(0.8, 0.9, 0.46), shirt, 0, 1.25, 0, 'body');
-    add(new THREE.SphereGeometry(0.23, 14, 10), 0xe2b48c, 0, 1.85, 0, 'head');
-    add(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), civ ? 0x161616 : 0x333d2a, 0, 1.92, 0, 'head');
-    add(new THREE.BoxGeometry(0.12, 0.14, 1.25), 0x1e1e1e, 0.3, 1.2, -0.45, 'body');
-    g.userData.legs = [legL, legR];
+    const shirt = civ ? 0x8fd3ff : kind === 'player' ? 0x5d6b57 : 0x6b5a3a;
+    const pants = civ ? 0x2f4f7a : kind === 'player' ? 0x52694a : 0x6e6447;
+    const camoLight = 0x8a9a78, camoDark = 0x3b5040;
+    const boot = civ ? 0x2a2a2a : 0xc9b58a;
+    const skin = 0xd9a77e;
+
+    // 다리 (힙 피벗)
+    const legs = [];
+    for (const sx of [-0.2, 0.2]) {
+      const pv = new THREE.Group();
+      pv.position.set(sx, 0.92, 0);
+      g.add(pv);
+      mesh(new THREE.BoxGeometry(0.34, 0.84, 0.36), pants, 0, -0.42, 0, 'body', pv);
+      if (soldier) {
+        mesh(new THREE.BoxGeometry(0.36, 0.26, 0.08), 0x262a22, 0, -0.5, -0.2, 'body', pv); // 무릎 보호대
+        mesh(new THREE.BoxGeometry(0.2, 0.2, 0.02), camoLight, sx > 0 ? 0.05 : -0.05, -0.6, 0.19, 'body', pv);
+        mesh(new THREE.BoxGeometry(0.16, 0.16, 0.02), camoDark, sx > 0 ? -0.07 : 0.07, -0.25, 0.19, 'body', pv);
+      }
+      mesh(new THREE.BoxGeometry(0.36, 0.18, 0.44), boot, 0, -0.9, -0.02, 'body', pv);
+      legs.push(pv);
+    }
+
+    // 벨트 & 홀스터
+    mesh(new THREE.BoxGeometry(0.9, 0.12, 0.52), 0x1b1b1b, 0, 1.1, 0, 'body');
+    if (soldier) mesh(new THREE.BoxGeometry(0.18, 0.28, 0.12), 0x1e1e1e, 0.34, 0.8, 0.02, 'body');
+
+    // 상의 (지퍼 넥)
+    mesh(new THREE.BoxGeometry(0.84, 0.66, 0.48), shirt, 0, 1.44, 0, 'body');
+    if (soldier) {
+      mesh(new THREE.BoxGeometry(0.3, 0.1, 0.3), 0x4a5a48, 0, 1.8, 0, 'body');
+      mesh(new THREE.BoxGeometry(0.03, 0.4, 0.02), 0x2a2f28, 0, 1.5, -0.25, 'body');
+      mesh(new THREE.BoxGeometry(0.2, 0.18, 0.1), camoDark, 0.2, 1.3, -0.27, 'body');
+    }
+
+    // 팔 (앞으로 겨눔)
+    const arms = [];
+    for (const sx of [-0.5, 0.5]) {
+      const pv = new THREE.Group();
+      pv.position.set(sx, 1.66, 0);
+      pv.rotation.x = civ ? 0.1 : -1.1;
+      g.add(pv);
+      mesh(new THREE.BoxGeometry(0.24, 0.6, 0.26), shirt, 0, -0.3, 0, 'body', pv);
+      if (soldier) mesh(new THREE.BoxGeometry(0.22, 0.14, 0.22), 0x1e1e1e, 0, -0.66, 0, 'body', pv); // 장갑
+      arms.push(pv);
+    }
+
+    // 머리 / 얼굴 위장 / 베레모
+    mesh(new THREE.SphereGeometry(0.22, 14, 10), skin, 0, 1.9, 0, 'head');
+    if (soldier) {
+      mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), 0x222222, -0.09, 1.86, -0.2, 'head');
+      mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), 0x222222, 0.09, 1.86, -0.2, 'head');
+    }
+    if (kind === 'player') {
+      const beret = mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x161616, 0, 1.98, 0, 'head');
+      beret.rotation.z = 0.12;
+      mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), 0xb8a25a, 0.06, 2.06, -0.24, 'head');
+    } else if (kind === 'enemy') {
+      mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x333d2a, 0, 1.94, 0, 'head');
+    } else {
+      mesh(new THREE.SphereGeometry(0.235, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x1a1a1a, 0, 1.95, 0, 'head');
+    }
+
+    // 소총
+    if (soldier) mesh(new THREE.BoxGeometry(0.1, 0.14, 1.1), 0x1e1e1e, 0.2, 1.42, -0.5, 'body');
+
+    g.userData.legs = legs;
+    g.userData.arms = arms;
     return g;
   }
 
-  const P = { g: makeSoldier(0x5b6e4a, false), hp: 100, walkT: 0 };
+  const P = { g: makeSoldier('player'), hp: 100, walkT: 0 };
   scene.add(P.g);
 
   // ---------- 상태 ----------
   let state = 'menu';
-  let yaw = 0, pitch = 0.05, ads = false, breathing = false, breathT = 0;
+  let yaw = 0, pitch = 0.05, ads = false, breathing = false, breathT = 0, breathTouch = false;
   let swayX = 0, swayY = 0, wind = 0, t = 0;
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
   let timeLeft = 0, ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
@@ -198,13 +298,18 @@
   const aimTarget = V(0, 0, 0);
   const raycaster = new THREE.Raycaster();
 
+  // 터치 상태
+  let joyId = null, joyOx = 0, joyOy = 0, joyX = 0, joyY = 0;
+  let lookId = null, lookX = 0, lookY = 0;
+  const btnTouch = new Map();
+
   function dirFromAngles(y, p) {
     return V(-Math.sin(y) * Math.cos(p), Math.sin(p), -Math.cos(y) * Math.cos(p));
   }
 
   // ---------- 유닛 ----------
   function spawnUnit(civ) {
-    const g = makeSoldier(civ ? 0x8fd3ff : 0x6b5a3a, civ);
+    const g = makeSoldier(civ ? 'civ' : 'enemy');
     const a = rnd(0, Math.PI * 2), r = rnd(45, 90);
     g.position.set(clamp(P.g.position.x + Math.cos(a) * r, -170, 170), 0, clamp(P.g.position.z + Math.sin(a) * r, -170, 170));
     const u = { g, civ, hp: civ ? 1 : 100, dead: false, dyingT: 0, cool: rnd(1, 2.2), target: V(0, 0, 0) };
@@ -348,6 +453,14 @@
     grenades = [];
   }
 
+  function captureMouse() {
+    if (isTouch) return;
+    try { const p = cvs.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+  }
+  function releaseMouse() {
+    if (document.pointerLockElement) document.exitPointerLock();
+  }
+
   function startMission() {
     clearUnits();
     const g = GUNS[S.gun];
@@ -362,7 +475,7 @@
     if (S.mission >= 2) for (let i = 0; i < 1 + Math.floor(S.mission / 3); i++) spawnUnit(true);
     state = 'play';
     ov.style.display = 'none';
-    cvs.requestPointerLock();
+    captureMouse();
     toast(`작전 ${S.mission} 시작 - 적 ${quota}명 처치`);
   }
 
@@ -370,7 +483,9 @@
     if (state !== 'play') return;
     state = 'over';
     ads = false;
-    document.exitPointerLock();
+    breathTouch = false;
+    joyX = joyY = 0; joyId = null; lookId = null;
+    releaseMouse();
     const coins = kills * 20 + headshots * 30 + (clear ? 150 * S.mission : 0);
     const honorDelta = kills * 10 + headshots * 25 + (clear ? 100 * S.mission : 0) - civKills * 50;
     S.coins += coins;
@@ -417,11 +532,11 @@
       if (reloadT <= 0) { reloadT = 0; ammo = GUNS[S.gun].mag; toast('재장전 완료'); }
     }
 
-    // 호흡
-    breathing = ads && keys.ShiftLeft || ads && keys.ShiftRight;
+    // 호흡 (Shift 또는 터치 숨 버튼)
+    breathing = ads && (keys.ShiftLeft || keys.ShiftRight || breathTouch);
     breathT = breathing ? breathT + dt : Math.max(0, breathT - dt * 2);
 
-    // 이동
+    // 이동 (키보드 + 터치 조이스틱)
     const f = V(-Math.sin(yaw), 0, -Math.cos(yaw));
     const r = V(Math.cos(yaw), 0, -Math.sin(yaw));
     const mv = V(0, 0, 0);
@@ -429,9 +544,14 @@
     if (keys.KeyS) mv.sub(f);
     if (keys.KeyD) mv.add(r);
     if (keys.KeyA) mv.sub(r);
-    const moving = mv.lengthSq() > 0;
+    if (joyX || joyY) {
+      mv.addScaledVector(r, joyX);
+      mv.addScaledVector(f, -joyY);
+    }
+    const moving = mv.lengthSq() > 0.0001;
     if (moving) {
-      mv.normalize().multiplyScalar((ads ? 1.4 : 4.2) * dt);
+      const mag = Math.min(1, mv.length());
+      mv.normalize().multiplyScalar(mag * (ads ? 1.4 : 4.2) * dt);
       const nx = P.g.position.clone().add(V(mv.x, 0, 0));
       if (!blockedAt(nx)) P.g.position.x = clamp(nx.x, -175, 175);
       const nz = P.g.position.clone().add(V(0, 0, mv.z));
@@ -545,6 +665,9 @@
     $('gunTxt').textContent = GUNS[S.gun].name;
     $('rankTxt').textContent = rankInfo(S.honor).name;
     $('coinTxt').textContent = `코인 ${S.coins}`;
+    // 터치 버튼 표시 상태
+    document.querySelectorAll('.tbtn[data-tb="ads"]').forEach(b => b.classList.toggle('on', ads));
+    document.querySelectorAll('.tbtn[data-tb="breath"]').forEach(b => b.classList.toggle('on', breathTouch));
   }
 
   // ---------- 메뉴 ----------
@@ -563,8 +686,10 @@
       body = `
         <div class="sub">
           ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치 · 제한시간 120초<br>
-          ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.' : ''}
-          <br>조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · Shift 숨참기 · G 수류탄 · R 재장전
+          ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
+          ${isTouch
+            ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/숨/수류탄/재장전 버튼 (가로 화면 권장)'
+            : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · Shift 숨참기 · G 수류탄 · R 재장전'}
         </div>
         <button class="btn go" data-act="start">작전 시작</button>`;
     } else if (tab === 'shop') {
@@ -619,7 +744,7 @@
     if (!b) return;
     const a = b.dataset.act;
     if (a === 'start') startMission();
-    else if (a === 'resume') { state = 'play'; ov.style.display = 'none'; cvs.requestPointerLock(); }
+    else if (a === 'resume') { state = 'play'; ov.style.display = 'none'; captureMouse(); }
     else if (a === 'quit') endMission(false);
     else if (a.startsWith('tab-')) openMenu(a.slice(4));
     else if (a.startsWith('buy-')) {
@@ -644,10 +769,10 @@
     }
   });
 
-  // ---------- 입력 ----------
+  // ---------- 마우스 / 키보드 입력 (PC) ----------
   document.addEventListener('pointerlockchange', () => {
     locked = document.pointerLockElement === cvs;
-    if (!locked && state === 'play') {
+    if (!locked && state === 'play' && !isTouch) {
       state = 'paused';
       ads = false;
       openPause();
@@ -659,8 +784,8 @@
     pitch = clamp(pitch - e.movementY * 0.0022, -0.45, 0.55);
   });
   window.addEventListener('mousedown', e => {
-    if (state !== 'play') return;
-    if (!locked) { cvs.requestPointerLock(); return; }
+    if (isTouch || state !== 'play') return;
+    if (!locked) { captureMouse(); return; }
     if (e.button === 0) fire();
     if (e.button === 2) ads = true;
   });
@@ -673,6 +798,83 @@
     if (e.code === 'KeyR') reload();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  // ---------- 터치 입력 ----------
+  function showJoy(on, x, y) {
+    const jb = $('joyBase');
+    jb.style.display = on ? 'block' : 'none';
+    if (on) { jb.style.left = (x - 60) + 'px'; jb.style.top = (y - 60) + 'px'; }
+    $('joyKnob').style.transform = 'translate(0px,0px)';
+  }
+  function touchButton(name, down) {
+    if (name === 'fire') { if (down) fire(); }
+    else if (name === 'ads') { if (down) ads = !ads; }
+    else if (name === 'breath') { breathTouch = down; }
+    else if (name === 'gren') { if (down) throwGrenade(); }
+    else if (name === 'reload') { if (down) reload(); }
+    else if (name === 'pause') {
+      if (down && state === 'play') {
+        state = 'paused';
+        ads = false; breathTouch = false;
+        joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
+        openPause();
+      }
+    }
+  }
+
+  function onTouchStart(e) {
+    if (!isTouch || state !== 'play') return;
+    e.preventDefault();
+    for (const tch of e.changedTouches) {
+      const el = document.elementFromPoint(tch.clientX, tch.clientY);
+      const btn = el && el.closest ? el.closest('[data-tb]') : null;
+      if (btn) {
+        btnTouch.set(tch.identifier, btn.dataset.tb);
+        touchButton(btn.dataset.tb, true);
+        continue;
+      }
+      if (joyId === null && tch.clientX < innerWidth * 0.45 && tch.clientY > innerHeight * 0.25) {
+        joyId = tch.identifier;
+        joyOx = tch.clientX; joyOy = tch.clientY;
+        joyX = joyY = 0;
+        showJoy(true, joyOx, joyOy);
+      } else if (lookId === null) {
+        lookId = tch.identifier;
+        lookX = tch.clientX; lookY = tch.clientY;
+      }
+    }
+  }
+  function onTouchMove(e) {
+    if (!isTouch || state !== 'play') return;
+    e.preventDefault();
+    for (const tch of e.changedTouches) {
+      if (tch.identifier === joyId) {
+        let dx = tch.clientX - joyOx, dy = tch.clientY - joyOy;
+        const max = 60;
+        const len = Math.hypot(dx, dy);
+        if (len > max) { dx = dx / len * max; dy = dy / len * max; }
+        joyX = dx / max; joyY = dy / max;
+        $('joyKnob').style.transform = `translate(${dx}px, ${dy}px)`;
+      } else if (tch.identifier === lookId) {
+        yaw -= (tch.clientX - lookX) * 0.006;
+        pitch = clamp(pitch - (tch.clientY - lookY) * 0.006, -0.45, 0.55);
+        lookX = tch.clientX; lookY = tch.clientY;
+      }
+    }
+  }
+  function onTouchEnd(e) {
+    if (!isTouch) return;
+    for (const tch of e.changedTouches) {
+      const name = btnTouch.get(tch.identifier);
+      if (name) { btnTouch.delete(tch.identifier); touchButton(name, false); }
+      if (tch.identifier === joyId) { joyId = null; joyX = joyY = 0; showJoy(false); }
+      if (tch.identifier === lookId) lookId = null;
+    }
+  }
+  window.addEventListener('touchstart', onTouchStart, { passive: false });
+  window.addEventListener('touchmove', onTouchMove, { passive: false });
+  window.addEventListener('touchend', onTouchEnd);
+  window.addEventListener('touchcancel', onTouchEnd);
 
   window.addEventListener('resize', () => {
     camera.aspect = innerWidth / innerHeight;
