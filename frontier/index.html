@@ -38,7 +38,7 @@ function say(t,type=''){S.log.unshift(t);S.log=S.log.slice(0,14);renderLog();if(
 function toast(t){$('toast').textContent=t;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.add('hidden'),2100)}
 function cell(x,y){return x>=0&&x<W&&y>=0&&y<H?S.map[y][x]:null}
 function near(x,y){return [[1,0],[-1,0],[0,1],[0,-1]].map(([a,b])=>cell(x+a,y+b)).filter(Boolean)}
-function costText(c){return Object.entries(c).filter(([,v])=>v).map(([k,v])=>({wood:'목재',stone:'석재',food:'식량',energy:'에너지'}[k]+' '+v).join(' · ')}
+function costText(c){return Object.entries(c).filter(([,v])=>v).map(([k,v])=>({wood:'목재',stone:'석재',food:'식량',energy:'에너지'}[k]+' '+v)).join(' · ')}
 function canPay(c){return Object.entries(c).every(([k,v])=>S[k]>=v)}
 function pay(c){Object.entries(c).forEach(([k,v])=>S[k]-=v)}
 function mapSize(){let dpr=Math.min(devicePixelRatio||1,2),w=canvas.clientWidth||960,h=w*H/W;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);ctx.setTransform(1,0,0,1,0,0);draw()}
