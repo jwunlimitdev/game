@@ -255,6 +255,29 @@
     else addObs(x, z, rnd(2, 3), rnd(2, 4), rnd(2, 3), 0x555a60, rnd(0, 3));
   }
   const blockedAt = p => obstacleBoxes.some(b => b.containsPoint(V(p.x, 0.5, p.z)));
+  // ---------- 매 작전 환경 변화 ----------
+  const BIOMES = [
+    {name:'초록 협곡', sky:0x9fb8d6, fog:0x9fb8d6, ground:0x52703a, light:0.85},
+    {name:'붉은 사막', sky:0xe8ad78, fog:0xd69a68, ground:0xa98250, light:1.0},
+    {name:'설원 기지', sky:0xc9d9e8, fog:0xb8cbdc, ground:0xb9c7ce, light:0.72},
+    {name:'황혼의 도시', sky:0x55516f, fog:0x625b70, ground:0x45464d, light:0.58},
+    {name:'안개 숲', sky:0x839b91, fog:0x71867c, ground:0x3e5948, light:0.68}
+  ];
+  let currentBiome = BIOMES[0];
+  function changeBiome() {
+    currentBiome = BIOMES[Math.floor(Math.random() * BIOMES.length)];
+    scene.background = new THREE.Color(currentBiome.sky);
+    scene.fog = new THREE.Fog(currentBiome.fog, 45, 220);
+    ground.material.color.setHex(currentBiome.ground);
+    sun.intensity = currentBiome.light;
+    return currentBiome;
+  }
+  function dayKey() {
+    const d = new Date();
+    return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+  }
+  function dailyClaimed() { return S.dailyClaimDate === dayKey(); }
+
 
   // 캐릭터: kind = 'player' | 'enemy' | 'civ'
   // 참고 이미지: 베레모, 얼굴 위장 페인트, 지퍼 넥 상의, 위장 바지, 무릎 보호대, 벨트, 허벅지 홀스터, 장갑, 밝은 전투화
@@ -611,6 +634,7 @@
 
   function startMission() {
     knifeMode = false; refreshHeldItem();
+    const biome = changeBiome();
     clearUnits();
     const g = GUNS[S.gun];
     kills = headshots = grenadeKills = civKills = 0;
@@ -625,7 +649,7 @@
     state = 'play';
     ov.style.display = 'none';
     captureMouse();
-    toast(`작전 ${S.mission} 시작 - 적 ${quota}명 처치`);
+    toast(`${biome.name} 작전 시작! 새로운 환경에 도전하세요`);
   }
 
   function endMission(clear) {
@@ -846,14 +870,18 @@
       .map(([k, l]) => `<button class="tab ${tab === k ? 'on' : ''}" data-act="tab-${k}">${l}</button>`).join('');
     let body = '';
     if (tab === 'mission') {
+      const previewBiome = BIOMES[(S.mission - 1) % BIOMES.length];
+      const dailyText = dailyClaimed() ? '오늘 보급품 수령 완료' : '오늘의 보급품을 무료로 받을 수 있어요!';
       body = `
         <div class="sub">
           ${S.mission}번째 작전 · 적 ${4 + S.mission * 2}명 처치<br>
+          다음 환경: <b style="color:#ffd166">${previewBiome.name}</b> · 매 작전마다 배경 환경이 무작위로 바뀝니다.<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
             ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/총↔칼 버튼 (가로 화면 권장)'
             : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · G 수류탄 · E 줍기 · F 총/칼 전환'}
         </div>
+        <div class="row"><div>일일 보급품<small>${dailyText}</small></div><button class="btn" data-act="claim-daily" ${dailyClaimed() ? 'disabled' : ''}>${dailyClaimed() ? '수령 완료' : '무료 수령'}</button></div>
         <button class="btn go" type="button" data-act="start">작전 시작</button>`;
     } else if (tab === 'shop') {
       const gunRows = Object.keys(GUNS).map(id => {
@@ -910,6 +938,16 @@
     if (!b) return;
     const a = b.dataset.act;
     if (a === 'start') startMission();
+    else if (a === 'claim-daily') {
+      if (!dailyClaimed()) {
+        const reward = 120 + Math.min(180, (S.level || 1) * 10);
+        S.coins += reward;
+        S.dailyClaimDate = dayKey();
+        save();
+        toast(`일일 보급품 +${reward} 코인!`);
+      }
+      openMenu('mission');
+    }
     else if (a === 'resume') { state = 'play'; ov.style.display = 'none'; captureMouse(); }
     else if (a === 'quit') endMission(false);
     else if (a.startsWith('tab-')) openMenu(a.slice(4));
