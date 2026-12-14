@@ -536,6 +536,8 @@
     units = [];
     for (const g of grenades) scene.remove(g.m);
     grenades = [];
+    for (const d of weaponDrops) scene.remove(d.mesh);
+    weaponDrops = [];
   }
 
   function captureMouse() {
@@ -778,8 +780,8 @@
           ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치 · 제한시간 120초<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
-            ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/숨/수류탄/재장전 버튼 (가로 화면 권장)'
-            : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · Shift 숨참기 · G 수류탄 · R 재장전'}
+            ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/칼 버튼 (가로 화면 권장)'
+            : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · G 수류탄 · E 줍기 · F 칼'}
         </div>
         <button class="btn go" type="button" data-act="start">작전 시작</button>`;
     } else if (tab === 'shop') {
@@ -801,8 +803,6 @@
         ${gunRows}
         <div class="row"><div>방탄조끼 (Lv ${S.armor}/3)<small>최대 체력 +30</small></div>
           <button class="btn" data-act="up-armor" ${S.armor >= 3 || S.coins < armorPrice ? 'disabled' : ''}>${S.armor >= 3 ? 'MAX' : armorPrice + '코인'}</button></div>
-        <div class="row"><div>숨 훈련 (Lv ${S.sway}/2)<small>흔들림 -20%</small></div>
-          <button class="btn" data-act="up-sway" ${S.sway >= 2 || S.coins < swayPrice ? 'disabled' : ''}>${S.sway >= 2 ? 'MAX' : swayPrice + '코인'}</button></div>
         <div class="row"><div>수류탄 +2 (보유 ${S.grenades})<small>작전 사이 유지</small></div>
           <button class="btn" data-act="buy-gren" ${S.coins < 300 ? 'disabled' : ''}>300코인</button></div>`;
     } else {
