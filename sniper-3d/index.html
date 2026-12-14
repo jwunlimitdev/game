@@ -126,7 +126,6 @@
   <div id="missionTxt">MISSION 1</div>
   <div id="levelTxt">LEVEL 1</div>
   <div id="killTxt">처치 0 / 0</div>
-  <div id="timeTxt">시간 120</div>
 </div>
 <div id="tr" class="hud">
   <div id="coinTxt">코인 0</div>
@@ -354,7 +353,7 @@
   let yaw = 0, pitch = 0.05, ads = false;
   let swayX = 0, swayY = 0, wind = 0, t = 0;
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
-  let timeLeft = 0, ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
+  let ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
   let units = [], grenades = [], fxs = [], weaponDrops = [], knifeCooldown = 0;
   const keys = {};
   let locked = false;
@@ -558,7 +557,6 @@
     const g = GUNS[S.gun];
     kills = headshots = grenadeKills = civKills = 0;
     quota = 5 + S.mission * 3;
-    timeLeft = 120;
     P.hp = maxHP();
     P.g.position.set(0, 0, 0);
     yaw = 0; pitch = 0.05; wind = 0;
@@ -618,8 +616,6 @@
     t += dt;
     msgT -= dt;
     hurtT -= dt;
-    timeLeft -= dt;
-    if (timeLeft <= 0) { timeLeft = 0; endMission(false); return; }
     if (kills >= quota) { endMission(true); return; }
 
     if (reloadT > 0) {
@@ -746,7 +742,6 @@
     $('missionTxt').textContent = `MISSION ${S.mission}`;
     $('levelTxt').textContent = `LEVEL ${levelInfo().level} · XP ${S.xp || 0}`;
     $('killTxt').textContent = `처치 ${kills} / ${quota}`;
-    $('timeTxt').textContent = `시간 ${Math.ceil(timeLeft)}`;
     $('ammoTxt').textContent = reloadT > 0 ? '자동 재장전...' : `탄 ${ammo} / ${g.mag}`;
     $('ammoPips').innerHTML = Array.from({length:g.mag},(_,i)=>`<i class="${i<ammo?'':'empty'}"></i>`).join('');
     const nearDrop=weaponDrops.some(d=>d.mesh.position.distanceTo(P.g.position)<3.2);
@@ -780,7 +775,7 @@
     if (tab === 'mission') {
       body = `
         <div class="sub">
-          ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치 · 제한시간 120초<br>
+          ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
             ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/칼 버튼 (가로 화면 권장)'
