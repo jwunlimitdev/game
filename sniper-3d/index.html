@@ -21,6 +21,7 @@
   .tbtn { border-radius: 3px; border: 3px solid #c6c6c6; background: rgba(45,45,45,.88); box-shadow: inset 2px 2px rgba(255,255,255,.12), 2px 2px #222; }
   .tbtn.fire { border-radius: 3px; background: rgba(75,125,55,.94); }
   .tbtn.on { background: #8b8b35; color: #fff; }
+  #ammoPips{display:flex;gap:4px;margin-top:5px;min-height:10px;flex-wrap:wrap}#ammoPips i{display:block;width:7px;height:15px;background:#f2d27b;border:1px solid #fff4c2;border-radius:2px;box-shadow:0 0 4px #e4b84d}#ammoPips i.empty{background:#343a40;border-color:#687078;box-shadow:none}
   html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden; user-select: none;
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     font-family: Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
@@ -133,10 +134,10 @@
   <div class="bar"><i id="hpBar"></i></div>
 </div>
 <div id="br" class="hud">
-  <div id="ammoTxt">탄 5 / 5</div>
+  <div id="ammoTxt">탄 5 / 5</div><div id="ammoPips" aria-label="남은 탄약"></div>
   <div id="grenTxt">수류탄 0 (G)</div>
   <div id="windTxt">바람 0</div>
-  <div id="ctrlHint" style="font-weight:500;font-size:12px;color:#aab">우클릭 조준 · Shift 숨참기 · R 재장전</div>
+  <div id="pickupHint" style="font-weight:600;font-size:12px;color:#ffe08a"></div><div id="ctrlHint" style="font-weight:500;font-size:12px;color:#aab">우클릭 조준 · E 무기 줍기</div>
 </div>
 
 <div id="joyBase"><div id="joyKnob"></div></div>
@@ -144,9 +145,9 @@
   <button class="tbtn fire" data-tb="fire">발사</button>
   <div class="grid2">
     <button class="tbtn" data-tb="ads">조준</button>
-    <button class="tbtn" data-tb="breath">숨</button>
+    
     <button class="tbtn" data-tb="gren">수류탄</button>
-    <button class="tbtn" data-tb="reload">재장전</button>
+    <button class="tbtn" data-tb="pickup">줍기</button><button class="tbtn" data-tb="knife">칼</button>
     <button class="tbtn" data-tb="pause">일시정지</button>
   </div>
 </div>
@@ -350,7 +351,7 @@
   let swayX = 0, swayY = 0, wind = 0, t = 0;
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
   let timeLeft = 0, ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
-  let units = [], grenades = [], fxs = [];
+  let units = [], grenades = [], fxs = [], weaponDrops = [], knifeCooldown = 0;
   const keys = {};
   let locked = false;
   const aimTarget = V(0, 0, 0);
@@ -387,10 +388,36 @@
     return arr;
   }
 
+  function dropWeapon(pos) {
+    const id = (S.level || 1) >= 6 ? 'M82' : (S.level || 1) >= 3 ? 'SR25' : 'M24';
+    const mesh = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.BoxGeometry(.18,.12,.8), M(0x343b32));
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(.12,.22,.2), M(0x66513a)); grip.position.set(0,-.12,.12);
+    mesh.add(body,grip); mesh.position.copy(pos).add(V(0,.25,0)); scene.add(mesh);
+    weaponDrops.push({mesh,id});
+  }
+  function collectWeapon() {
+    if(state!=='play') return;
+    let best=null,dist=3.2;
+    for(const d of weaponDrops){const n=d.mesh.position.distanceTo(P.g.position);if(n<dist){best=d;dist=n;}}
+    if(!best){toast('주울 무기가 가까이 없습니다');return;}
+    S.gun=best.id; if(!S.owned.includes(best.id)) S.owned.push(best.id);
+    ammo=GUNS[S.gun].mag;reloadT=0;scene.remove(best.mesh);weaponDrops=weaponDrops.filter(d=>d!==best);save();toast(GUNS[S.gun].name+' 획득!');
+  }
+  function useKnife(){
+    if(state!=='play'||knifeCooldown>0)return;
+    knifeCooldown=0.65;
+    const origin=camera.position.clone(),dir=dirFromAngles(yaw,pitch);
+    raycaster.set(origin,dir);
+    const hit=raycaster.intersectObjects(unitMeshes(),false).find(h=>h.distance<2.8);
+    if(hit){const u=hit.object.userData.unit;if(u&&!u.civ)applyDamage(u,999,false,false);else toast('민간인은 공격할 수 없습니다');}
+    else toast('사거리 밖입니다');
+  }
   function killUnit(u, fromGren) {
     if (u.dead) return;
     u.dead = true;
     u.dyingT = 0;
+    if (!u.civ) dropWeapon(u.g.position);
     if (u.civ) { civKills++; toast('민간인 사살! 명예 -50'); }
     else {
       kills++;
@@ -528,7 +555,7 @@
     P.hp = maxHP();
     P.g.position.set(0, 0, 0);
     yaw = 0; pitch = 0.05; wind = 0;
-    ammo = g.mag; reloadT = 0; spawnT = 1.5; hurtT = 0;
+    ammo = g.mag; reloadT = 0; spawnT = 1.5; hurtT = 0; S.grenades = 3; save();
     for (let i = 0; i < Math.min(2 + S.mission, 6); i++) spawnUnit(false);
     if (S.mission >= 2) for (let i = 0; i < 1 + Math.floor(S.mission / 3); i++) spawnUnit(true);
     state = 'play';
@@ -541,7 +568,6 @@
     if (state !== 'play') return;
     state = 'over';
     ads = false;
-    breathTouch = false;
     joyX = joyY = 0; joyId = null; lookId = null;
     releaseMouse();
     const coins = kills * 20 + headshots * 30 + (clear ? 150 * S.mission : 0);
@@ -595,8 +621,8 @@
     }
 
     // 호흡 (Shift 또는 터치 숨 버튼)
-    breathing = ads && (keys.ShiftLeft || keys.ShiftRight || breathTouch);
-    breathT = breathing ? breathT + dt : Math.max(0, breathT - dt * 2);
+    breathing = false; breathT = 0;
+    knifeCooldown = Math.max(0, knifeCooldown-dt);
 
     // 이동 (키보드 + 터치 조이스틱)
     const f = V(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -716,7 +742,10 @@
     $('levelTxt').textContent = `LEVEL ${levelInfo().level} · XP ${S.xp || 0}`;
     $('killTxt').textContent = `처치 ${kills} / ${quota}`;
     $('timeTxt').textContent = `시간 ${Math.ceil(timeLeft)}`;
-    $('ammoTxt').textContent = reloadT > 0 ? '재장전 중...' : `탄 ${ammo} / ${g.mag}`;
+    $('ammoTxt').textContent = reloadT > 0 ? '자동 재장전...' : `탄 ${ammo} / ${g.mag}`;
+    $('ammoPips').innerHTML = Array.from({length:g.mag},(_,i)=>`<i class="${i<ammo?'':'empty'}"></i>`).join('');
+    const nearDrop=weaponDrops.some(d=>d.mesh.position.distanceTo(P.g.position)<3.2);
+    $('pickupHint').textContent=nearDrop?'무기 근처! 줍기 버튼 또는 E':'';
     $('grenTxt').textContent = `수류탄 ${S.grenades} (G)`;
     $('windTxt').textContent = `바람 ${wind > 0 ? '→' : '←'} ${Math.abs(wind).toFixed(1)}`;
     $('hurt').style.opacity = Math.max(0, hurtT / 0.3);
@@ -728,7 +757,7 @@
     $('coinTxt').textContent = `코인 ${S.coins}`;
     // 터치 버튼 표시 상태
     document.querySelectorAll('.tbtn[data-tb="ads"]').forEach(b => b.classList.toggle('on', ads));
-    document.querySelectorAll('.tbtn[data-tb="breath"]').forEach(b => b.classList.toggle('on', breathTouch));
+    document.querySelectorAll('.tbtn[data-tb="pickup"]').forEach(b => b.classList.toggle('on', nearDrop));
   }
 
   // ---------- 메뉴 ----------
@@ -871,7 +900,8 @@
     keys[e.code] = true;
     if (e.repeat) return;
     if (e.code === 'KeyG') throwGrenade();
-    if (e.code === 'KeyR') reload();
+    if (e.code === 'KeyE') collectWeapon();
+    if (e.code === 'KeyF') useKnife();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -885,13 +915,13 @@
   function touchButton(name, down) {
     if (name === 'fire') { if (down) fire(); }
     else if (name === 'ads') { if (down) ads = !ads; }
-    else if (name === 'breath') { breathTouch = down; }
     else if (name === 'gren') { if (down) throwGrenade(); }
-    else if (name === 'reload') { if (down) reload(); }
+    else if (name === 'pickup') { if (down) collectWeapon(); }
+    else if (name === 'knife') { if (down) useKnife(); }
     else if (name === 'pause') {
       if (down && state === 'play') {
         state = 'paused';
-        ads = false; breathTouch = false;
+        ads = false;
         joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
         openPause();
       }
