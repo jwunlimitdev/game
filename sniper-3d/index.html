@@ -29,7 +29,7 @@
   #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(circle, transparent 45%, rgba(255,0,0,.75) 100%); }
   #ov { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
-    background: rgba(0, 0, 0, .72); z-index: 10; }
+    background: rgba(0, 0, 0, .72); z-index: 10; pointer-events: auto; touch-action: manipulation; }
   .box { width: min(640px, 94vw); max-height: 92vh; overflow: auto; background: #111826; border: 1px solid #2a3450;
     border-radius: 16px; padding: 22px; }
   .box h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: .08em; color: #ffd166; }
@@ -40,7 +40,7 @@
   .tab.on { background: #ffd166; color: #111; border-color: #ffd166; }
   .row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 4px; border-bottom: 1px solid #1f2a40; }
   .row small { color: #8f9ab3; display: block; margin-top: 3px; font-size: 12px; }
-  .btn { padding: 9px 14px; border: 0; border-radius: 9px; font-weight: 800; cursor: pointer; background: #ffd166; color: #111; white-space: nowrap; }
+  .btn { padding: 9px 14px; border: 0; border-radius: 9px; font-weight: 800; cursor: pointer; background: #ffd166; color: #111; white-space: nowrap; touch-action: manipulation; pointer-events: auto; position: relative; z-index: 1; }
   .btn.ghost { background: #2a3450; color: #eee; }
   .btn:disabled { opacity: .35; cursor: default; }
   .go { width: 100%; margin-top: 16px; padding: 14px; font-size: 18px; }
@@ -691,7 +691,7 @@
             ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/숨/수류탄/재장전 버튼 (가로 화면 권장)'
             : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · Shift 숨참기 · G 수류탄 · R 재장전'}
         </div>
-        <button class="btn go" data-act="start">작전 시작</button>`;
+        <button class="btn go" type="button" data-act="start">작전 시작</button>`;
     } else if (tab === 'shop') {
       const gunRows = Object.keys(GUNS).map(id => {
         const g = GUNS[id];
@@ -739,7 +739,7 @@
       <button class="btn go ghost" data-act="quit">작전 포기 (실패 처리)</button></div>`);
   }
 
-  ov.addEventListener('click', e => {
+  function handleOverlayAction(e) {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act;
@@ -766,6 +766,14 @@
       const p = (S.sway + 1) * 600;
       if (S.sway < 2 && S.coins >= p) { S.coins -= p; S.sway++; save(); }
       openMenu('shop');
+    }
+  }
+  // 모바일 브라우저의 click 누락에 대비해 포인터 입력도 지원
+  ov.addEventListener('click', handleOverlayAction);
+  ov.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch' && e.target.closest('[data-act]')) {
+      e.preventDefault();
+      handleOverlayAction(e);
     }
   });
 
