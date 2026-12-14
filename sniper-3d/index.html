@@ -759,9 +759,9 @@
         const owned = S.owned.includes(id);
         const lockedByLevel = (g.level || 1) > levelInfo().level;
         const btn = owned
-          ? \`<button class="btn \${S.gun === id ? 'ghost' : ''}" data-act="equip-\${id}">\${S.gun === id ? '장착 중' : '장착'}</button>\`
-          : \`<button class="btn" data-act="buy-\${id}" \${S.coins < g.price || lockedByLevel ? 'disabled' : ''}>\${lockedByLevel ? 'Lv.' + g.level + ' 해금' : g.price + '코인'}</button>\`;
-        return \`<div class="row"><div>\${g.name}<small>데미지 \${g.dmg} · 탄창 \${g.mag} · 배율 \${g.zoom}x · 해금 Lv.\${g.level || 1}</small></div>\${btn}</div>\`;
+          ? `<button class="btn ${S.gun === id ? 'ghost' : ''}" data-act="equip-${id}">${S.gun === id ? '장착 중' : '장착'}</button>`
+          : `<button class="btn" data-act="buy-${id}" ${S.coins < g.price || lockedByLevel ? 'disabled' : ''}>${lockedByLevel ? 'Lv.' + g.level + ' 해금' : g.price + '코인'}</button>`;
+        return `<div class="row"><div>${g.name}<small>데미지 ${g.dmg} · 탄창 ${g.mag} · 배율 ${g.zoom}x · 해금 Lv.${g.level || 1}</small></div>${btn}</div>`;
       }).join('');
       const armorPrice = (S.armor + 1) * 500;
       const swayPrice = (S.sway + 1) * 600;
