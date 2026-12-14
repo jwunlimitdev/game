@@ -186,9 +186,13 @@
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
   const GUNS = {
-    M24: { name: 'M24 저격총', price: 0, dmg: 100, mag: 5, reload: 2.2, zoom: 6 },
-    SR25: { name: 'SR-25 정밀총', price: 800, level: 3, dmg: 120, mag: 6, reload: 2.0, zoom: 7 },
-    M82: { name: 'M82 바렛', price: 2000, level: 6, dmg: 200, mag: 4, reload: 2.8, zoom: 9 }
+    M24: { name: 'M24 저격총', price: 0, dmg: 100, mag: 5, reload: 2.2, zoom: 6, style: 'sniper' },
+    SR25: { name: 'SR-25 정밀총', price: 800, level: 3, dmg: 120, mag: 8, reload: 2.0, zoom: 5, style: 'marksman' },
+    M82: { name: 'M82 대형 저격총', price: 2000, level: 6, dmg: 200, mag: 5, reload: 2.8, zoom: 8, style: 'heavy' },
+    M4: { name: 'M4 돌격소총', price: 1200, level: 2, dmg: 75, mag: 24, reload: 1.7, zoom: 2, style: 'rifle' },
+    VECTOR: { name: '벡터 기관단총', price: 1800, level: 4, dmg: 55, mag: 30, reload: 1.5, zoom: 1.5, style: 'smg' },
+    SCOUT: { name: '스카우트 정찰총', price: 2600, level: 5, dmg: 90, mag: 12, reload: 1.6, zoom: 3, style: 'scout' },
+    RAIL: { name: '레일 펄스건', price: 4200, level: 8, dmg: 240, mag: 3, reload: 3.1, zoom: 7, style: 'energy' }
   };
   const RANKS = [[0, '이병'], [100, '일병'], [300, '상병'], [700, '병장'], [1200, '하사'], [2000, '중사'],
     [3000, '상사'], [4500, '소위'], [6500, '중위'], [9000, '대위'], [12000, '소령']];
@@ -342,11 +346,45 @@
   const weapon = new THREE.Group();
   const weaponMat = c => new THREE.MeshLambertMaterial({ color: c });
   const weaponPart = (w,h,d,x,y,z,c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), weaponMat(c)); m.position.set(x,y,z); weapon.add(m); };
-  weaponPart(.16,.16,.72,.34,-.28,-.55,0x30352d);
-  weaponPart(.11,.12,.48,.34,-.18,-.72,0x171a18);
-  weaponPart(.2,.22,.18,.34,-.4,-.38,0x514332);
-  weaponPart(.055,.055,.3,.34,-.08,-.68,0x111111);
+  const knifeView = new THREE.Group();
+  const knifePart = (w,h,d,x,y,z,color) => {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), weaponMat(color));
+    m.position.set(x,y,z); knifeView.add(m);
+  };
+  // 손잡이, 가드, 넓은 은색 칼날
+  knifePart(.12,.12,.34,.34,-.38,-.42,0x493728);
+  knifePart(.3,.07,.08,.34,-.27,-.58,0xb8bfc5);
+  knifePart(.09,.055,.58,.34,-.23,-.88,0xdce5eb);
+  knifePart(.025,.025,.52,.34,-.195,-.88,0xffffff);
   camera.add(weapon);
+  camera.add(knifeView);
+  let knifeMode = false, knifeSwing = 0;
+  function refreshHeldItem() {
+    const g = GUNS[S.gun];
+    weapon.clear();
+    const part = (w,h,d,x,y,z,color) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), weaponMat(color));
+      m.position.set(x,y,z); weapon.add(m);
+    };
+    const style = g.style;
+    const bodyColor = style === 'energy' ? 0x24566b : style === 'heavy' ? 0x252a30 : 0x30352d;
+    part(style === 'heavy' ? .23 : .16,.16,style === 'smg' ? .58 : .82,.34,-.28,-.55,bodyColor);
+    part(.11,.12,style === 'heavy' ? .9 : .58,.34,-.18,-.95,style === 'energy' ? 0x51d8ff : 0x171a18);
+    part(.2,.22,.2,.34,-.4,-.38,0x514332);
+    part(.07,.07,.32,.34,-.08,-.68,0x111111);
+    if (style === 'sniper' || style === 'marksman' || style === 'heavy' || style === 'scout') {
+      part(.14,.12,.34,.34,-.02,-.53,style === 'energy' ? 0x55dfff : 0x171717);
+      part(.2,.16,.12,.34,-.02,-.38,0x080a0c);
+    }
+    if (style === 'smg' || style === 'rifle') part(.18,.32,.16,.34,-.48,-.56,0x252a28);
+    if (style === 'energy') {
+      part(.24,.08,.18,.34,-.12,-.72,0x4ee6ff);
+      part(.08,.08,.08,.34,-.12,-1.28,0x9af4ff);
+    }
+    weapon.visible = !knifeMode;
+    knifeView.visible = knifeMode;
+  }
+  refreshHeldItem();
 
   // ---------- 상태 ----------
   let state = 'menu';
@@ -393,7 +431,10 @@
   }
 
   function dropWeapon(pos) {
-    const id = (S.level || 1) >= 6 ? 'M82' : (S.level || 1) >= 3 ? 'SR25' : 'M24';
+    const pool = (S.level || 1) >= 8 ? ['M82','SR25','M4','VECTOR','SCOUT','RAIL'] :
+      (S.level || 1) >= 6 ? ['M82','SR25','M4','VECTOR','SCOUT'] :
+      (S.level || 1) >= 4 ? ['SR25','M4','VECTOR'] : ['M24','M4'];
+    const id = pool[Math.floor(Math.random() * pool.length)];
     const mesh = new THREE.Group();
     const body = new THREE.Mesh(new THREE.BoxGeometry(.18,.12,.8), M(0x343b32));
     const grip = new THREE.Mesh(new THREE.BoxGeometry(.12,.22,.2), M(0x66513a)); grip.position.set(0,-.12,.12);
@@ -406,16 +447,28 @@
     for(const d of weaponDrops){const n=d.mesh.position.distanceTo(P.g.position);if(n<dist){best=d;dist=n;}}
     if(!best){toast('주울 무기가 가까이 없습니다');return;}
     S.gun=best.id; if(!S.owned.includes(best.id)) S.owned.push(best.id);
+    knifeMode=false; refreshHeldItem();
     ammo=GUNS[S.gun].mag;reloadT=0;scene.remove(best.mesh);weaponDrops=weaponDrops.filter(d=>d!==best);save();toast(GUNS[S.gun].name+' 획득!');
   }
+  function toggleKnife() {
+    if (state !== 'play') return;
+    knifeMode = !knifeMode;
+    ads = false;
+    refreshHeldItem();
+    toast(knifeMode ? '칼 장착! 발사 버튼으로 휘두르기' : GUNS[S.gun].name + ' 장착');
+  }
   function useKnife(){
-    if(state!=='play'||knifeCooldown>0)return;
-    knifeCooldown=0.65;
+    if(state!=='play'||!knifeMode||knifeCooldown>0)return;
+    knifeCooldown=0.48;
+    knifeSwing=0.22;
     const origin=camera.position.clone(),dir=dirFromAngles(yaw,pitch);
     raycaster.set(origin,dir);
-    const hit=raycaster.intersectObjects(unitMeshes(),false).find(h=>h.distance<2.8);
-    if(hit){const u=hit.object.userData.unit;if(u&&!u.civ)applyDamage(u,999,false,false);else toast('민간인은 공격할 수 없습니다');}
-    else toast('사거리 밖입니다');
+    const hit=raycaster.intersectObjects(unitMeshes(),false).find(h=>h.distance<3.8);
+    if(hit){
+      const u=hit.object.userData.unit;
+      if(u&&!u.civ) applyDamage(u,999,false,false);
+      else toast('민간인은 공격할 수 없습니다');
+    } else toast('조금 더 가까이 접근하세요');
   }
   function killUnit(u, fromGren) {
     if (u.dead) return;
@@ -495,7 +548,9 @@
   }
 
   function fire() {
-    if (state !== 'play' || reloadT > 0 || P.hp <= 0) return;
+    if (state !== 'play' || P.hp <= 0) return;
+    if (knifeMode) { useKnife(); return; }
+    if (reloadT > 0) return;
     const g = GUNS[S.gun];
     if (ammo <= 0) { reload(); return; }
     ammo--;
@@ -630,6 +685,12 @@
     }
 
     knifeCooldown = Math.max(0, knifeCooldown-dt);
+    if (knifeSwing > 0) {
+      knifeSwing = Math.max(0, knifeSwing - dt);
+      const k = knifeSwing / 0.22;
+      knifeView.rotation.x = -Math.sin((1-k) * Math.PI) * 1.15;
+      knifeView.rotation.y = Math.sin((1-k) * Math.PI) * 0.35;
+    } else { knifeView.rotation.set(0,0,0); }
 
     // 이동 (키보드 + 터치 조이스틱)
     const f = V(-Math.sin(yaw), 0, -Math.cos(yaw));
@@ -673,7 +734,7 @@
     camera.rotation.order = 'YXZ';
     aimTarget.copy(pivot).addScaledVector(dirFromAngles(yaw, pitch), 200);
     camera.lookAt(aimTarget);
-    const targetFov = ads ? 60 / (g.zoom * 0.4) : 60;
+    const targetFov = ads && !knifeMode ? 60 / (g.zoom * 0.4) : 60;
     camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 10);
     camera.updateProjectionMatrix();
 
@@ -748,17 +809,22 @@
     $('missionTxt').textContent = `MISSION ${S.mission}`;
     $('levelTxt').textContent = `LEVEL ${levelInfo().level} · XP ${S.xp || 0}`;
     $('killTxt').textContent = `처치 ${kills} / ${quota}`;
-    $('ammoTxt').textContent = reloadT > 0 ? '자동 재장전...' : `탄 ${ammo} / ${g.mag}`;
-    $('ammoPips').innerHTML = Array.from({length:g.mag},(_,i)=>`<i class="${i<ammo?'':'empty'}"></i>`).join('');
+    $('ammoTxt').textContent = knifeMode ? '칼 장착 중' : (reloadT > 0 ? '자동 재장전...' : `탄 ${ammo} / ${g.mag}`);
+    $('ammoPips').style.display = knifeMode ? 'none' : 'flex';
+    $('ammoPips').innerHTML = knifeMode ? '' : Array.from({length:g.mag},(_,i)=>`<i class="${i<ammo?'':'empty'}"></i>`).join('');
     const nearDrop=weaponDrops.some(d=>d.mesh.position.distanceTo(P.g.position)<3.2);
     $('pickupHint').textContent=nearDrop?'무기 근처! 줍기 버튼 또는 E':'';
     $('grenTxt').textContent = `수류탄 ${S.grenades} (G)`;
     $('windTxt').textContent = `바람 ${wind > 0 ? '→' : '←'} ${Math.abs(wind).toFixed(1)}`;
     $('hurt').style.opacity = Math.max(0, hurtT / 0.3);
     $('msg').style.opacity = msgT > 0 ? 1 : 0;
-    $('scope').style.display = ads ? 'block' : 'none';
-    $('cross').style.display = ads ? 'none' : 'block';
-    $('gunTxt').textContent = GUNS[S.gun].name;
+    $('scope').style.display = ads && !knifeMode ? 'block' : 'none';
+    $('cross').style.display = ads && !knifeMode ? 'none' : 'block';
+    $('gunTxt').textContent = knifeMode ? '전투용 칼' : GUNS[S.gun].name;
+    document.querySelectorAll('.tbtn[data-tb="knife"]').forEach(b => {
+      b.classList.toggle('on', knifeMode);
+      b.textContent = knifeMode ? '총' : '칼';
+    });
     $('rankTxt').textContent = rankInfo(S.honor).name;
     $('coinTxt').textContent = `코인 ${S.coins}`;
     // 터치 버튼 표시 상태
@@ -784,8 +850,8 @@
           ${S.mission}번째 작전 · 적 ${4 + S.mission * 2}명 처치<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
-            ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/칼 버튼 (가로 화면 권장)'
-            : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · G 수류탄 · E 줍기 · F 칼'}
+            ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/총↔칼 버튼 (가로 화면 권장)'
+            : '조작: WASD 이동 · 마우스 조준/발사 · 우클릭 조준(스코프) · G 수류탄 · E 줍기 · F 총/칼 전환'}
         </div>
         <button class="btn go" type="button" data-act="start">작전 시작</button>`;
     } else if (tab === 'shop') {
@@ -855,7 +921,7 @@
       }
       openMenu('shop');
     }
-    else if (a.startsWith('equip-')) { S.gun = a.slice(6); save(); openMenu('shop'); }
+    else if (a.startsWith('equip-')) { S.gun = a.slice(6); knifeMode=false; refreshHeldItem(); ammo=GUNS[S.gun].mag; save(); openMenu('shop'); }
     else if (a === 'up-armor') {
       const p = (S.armor + 1) * 500;
       if (S.armor < 3 && S.coins >= p) { S.coins -= p; S.armor++; save(); }
@@ -905,7 +971,7 @@
     if (e.repeat) return;
     if (e.code === 'KeyG') throwGrenade();
     if (e.code === 'KeyE') collectWeapon();
-    if (e.code === 'KeyF') useKnife();
+    if (e.code === 'KeyF') toggleKnife();
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
@@ -921,7 +987,7 @@
     else if (name === 'ads') { if (down) ads = !ads; }
     else if (name === 'gren') { if (down) throwGrenade(); }
     else if (name === 'pickup') { if (down) collectWeapon(); }
-    else if (name === 'knife') { if (down) useKnife(); }
+    else if (name === 'knife') { if (down) toggleKnife(); }
     else if (name === 'pause') {
       if (down && state === 'play') {
         state = 'paused';
