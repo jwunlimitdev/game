@@ -304,6 +304,16 @@
 
   const P = { g: makeSoldier('player'), hp: 100, walkT: 0 };
   scene.add(P.g);
+  // 1인칭 화면용 블록형 소총
+  P.g.visible = false;
+  const weapon = new THREE.Group();
+  const weaponMat = c => new THREE.MeshLambertMaterial({ color: c });
+  const weaponPart = (w,h,d,x,y,z,c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), weaponMat(c)); m.position.set(x,y,z); weapon.add(m); };
+  weaponPart(.16,.16,.72,.34,-.28,-.55,0x30352d);
+  weaponPart(.11,.12,.48,.34,-.18,-.72,0x171a18);
+  weaponPart(.2,.22,.18,.34,-.4,-.38,0x514332);
+  weaponPart(.055,.055,.3,.34,-.08,-.68,0x111111);
+  camera.add(weapon);
 
   // ---------- 상태 ----------
   let state = 'menu';
