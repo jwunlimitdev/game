@@ -41,6 +41,8 @@
   #scope { position: fixed; inset: 0; display: none; pointer-events: none;
     background: radial-gradient(circle at 50% 50%, transparent 0, transparent 240px, rgba(0,0,0,.97) 242px); }
   #scope .line { position: absolute; background: rgba(0,0,0,.9); }
+  #scope .scope-ring { position:absolute;width:min(76vw,76vh);aspect-ratio:1;left:50%;top:50%;transform:translate(-50%,-50%);border:3px solid rgba(20,20,20,.95);border-radius:50%;box-shadow:0 0 0 9999px rgba(0,0,0,.96),inset 0 0 24px rgba(0,0,0,.35); }
+  #scope .scope-dot { position:absolute;left:50%;top:50%;width:5px;height:5px;transform:translate(-50%,-50%);border-radius:50%;background:#ff4b4b;border:1px solid #fff; }
   #hurt { position: fixed; inset: 0; pointer-events: none; opacity: 0;
     background: radial-gradient(circle, transparent 45%, rgba(255,0,0,.75) 100%); }
   #ov { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
@@ -109,6 +111,7 @@
 <div id="scope">
   <div class="line" style="left:0;right:0;top:50%;height:1px;"></div>
   <div class="line" style="top:0;bottom:0;left:50%;width:1px;"></div>
+  <div class="scope-ring"></div><div class="scope-dot"></div>
 </div>
 <div id="cross"></div>
 <div id="hurt"></div>
@@ -116,6 +119,7 @@
 
 <div id="tl" class="hud">
   <div id="missionTxt">MISSION 1</div>
+  <div id="levelTxt">LEVEL 1</div>
   <div id="killTxt">처치 0 / 0</div>
   <div id="timeTxt">시간 120</div>
 </div>
@@ -167,7 +171,7 @@
   // ---------- 데이터 ----------
   const SAVE_KEY = 'sniper3d_v1';
   const DEF = {
-    coins: 0, honor: 0, owned: ['M24'], gun: 'M24', armor: 0, sway: 0, grenades: 3, mission: 1,
+    coins: 0, honor: 0, xp: 0, level: 1, owned: ['M24'], gun: 'M24', armor: 0, sway: 0, grenades: 3, mission: 1,
     medals: [], stats: { kills: 0, headshots: 0, grenadeKills: 0, clears: 0, cleanClears: 0 }
   };
   let S = loadSave();
@@ -179,8 +183,8 @@
 
   const GUNS = {
     M24: { name: 'M24 저격총', price: 0, dmg: 100, mag: 5, reload: 2.2, zoom: 6 },
-    SR25: { name: 'SR-25 정밀총', price: 800, dmg: 120, mag: 6, reload: 2.0, zoom: 7 },
-    M82: { name: 'M82 바렛', price: 2000, dmg: 200, mag: 4, reload: 2.8, zoom: 9 }
+    SR25: { name: 'SR-25 정밀총', price: 800, level: 3, dmg: 120, mag: 6, reload: 2.0, zoom: 7 },
+    M82: { name: 'M82 바렛', price: 2000, level: 6, dmg: 200, mag: 4, reload: 2.8, zoom: 9 }
   };
   const RANKS = [[0, '이병'], [100, '일병'], [300, '상병'], [700, '병장'], [1200, '하사'], [2000, '중사'],
     [3000, '상사'], [4500, '소위'], [6500, '중위'], [9000, '대위'], [12000, '소령']];
@@ -197,6 +201,8 @@
     const nx = RANKS[i + 1];
     return { name: RANKS[i][1], base: RANKS[i][0], next: nx ? nx[0] : null, nextName: nx ? nx[1] : null };
   }
+  function levelInfo(xp = S.xp || 0) { let level=1, remain=xp; while(remain>=level*180){remain-=level*180;level++;} return {level,current:remain,need:level*180,progress:Math.round(remain/(level*180)*100)}; }
+  function addXP(amount) { const old=levelInfo().level; S.xp=(S.xp||0)+amount; S.level=levelInfo().level; if(S.level>old) toast(`LEVEL UP! Lv.${S.level}`); }
   const maxHP = () => 100 + 30 * S.armor;
 
   // ---------- 씬 ----------
@@ -540,6 +546,8 @@
     releaseMouse();
     const coins = kills * 20 + headshots * 30 + (clear ? 150 * S.mission : 0);
     const honorDelta = kills * 10 + headshots * 25 + (clear ? 100 * S.mission : 0) - civKills * 50;
+    const xpGain = kills * 15 + headshots * 10 + (clear ? 80 + S.mission * 10 : 0);
+    addXP(xpGain);
     S.coins += coins;
     S.honor = Math.max(0, S.honor + honorDelta);
     S.stats.kills += kills;
@@ -564,6 +572,8 @@
         <h1>${clear ? '작전 성공' : '작전 실패'}</h1>
         <div class="sub">처치 ${kills} · 헤드샷 ${headshots} · 민간인 사살 ${civKills}</div>
         <div class="row"><span>획득 코인</span><b>+${coins}</b></div>
+        <div class="row"><span>경험치</span><b>+${xpGain} XP</b></div>
+        <div class="row"><span>현재 레벨</span><b>Lv. ${levelInfo().level}</b></div>
         <div class="row"><span>명예 변동</span><b>${honorDelta >= 0 ? '+' : ''}${honorDelta}</b></div>
         ${newMedals.length ? `<div class="row"><span>새 훈장</span><b style="color:#ffd166">${newMedals.join(', ')} (+200 명예)</b></div>` : ''}
         <button class="btn go" data-act="tab-mission">작전 화면으로</button>
@@ -619,7 +629,7 @@
     // 흔들림
     const g = GUNS[S.gun];
     let amp = (ads ? 0.0045 : 0.012) * (1 - 0.2 * S.sway) * (moving ? 1.6 : 1);
-    if (ads && breathing) amp *= Math.min(1.2, 0.25 + 0.3 * breathT);
+    if (ads) amp *= breathing ? 0.18 : 0.62;
     swayX = amp * (Math.sin(t * 2.1) * 0.7 + Math.sin(t * 5.3 + 1.3) * 0.3);
     swayY = amp * 0.8 * (Math.cos(t * 1.7) * 0.6 + Math.sin(t * 4.1) * 0.4);
 
@@ -703,6 +713,7 @@
     $('hpTxt').textContent = `HP ${Math.ceil(P.hp)} / ${mh}`;
     $('hpBar').style.width = (P.hp / mh * 100) + '%';
     $('missionTxt').textContent = `MISSION ${S.mission}`;
+    $('levelTxt').textContent = `LEVEL ${levelInfo().level} · XP ${S.xp || 0}`;
     $('killTxt').textContent = `처치 ${kills} / ${quota}`;
     $('timeTxt').textContent = `시간 ${Math.ceil(timeLeft)}`;
     $('ammoTxt').textContent = reloadT > 0 ? '재장전 중...' : `탄 ${ammo} / ${g.mag}`;
@@ -746,15 +757,18 @@
       const gunRows = Object.keys(GUNS).map(id => {
         const g = GUNS[id];
         const owned = S.owned.includes(id);
+        const lockedByLevel = (g.level || 1) > levelInfo().level;
         const btn = owned
-          ? `<button class="btn ${S.gun === id ? 'ghost' : ''}" data-act="equip-${id}">${S.gun === id ? '장착 중' : '장착'}</button>`
-          : `<button class="btn" data-act="buy-${id}" ${S.coins < g.price ? 'disabled' : ''}>${g.price}코인</button>`;
-        return `<div class="row"><div>${g.name}<small>데미지 ${g.dmg} · 탄창 ${g.mag} · 배율 ${g.zoom}x</small></div>${btn}</div>`;
+          ? \`<button class="btn \${S.gun === id ? 'ghost' : ''}" data-act="equip-\${id}">\${S.gun === id ? '장착 중' : '장착'}</button>\`
+          : \`<button class="btn" data-act="buy-\${id}" \${S.coins < g.price || lockedByLevel ? 'disabled' : ''}>\${lockedByLevel ? 'Lv.' + g.level + ' 해금' : g.price + '코인'}</button>\`;
+        return \`<div class="row"><div>\${g.name}<small>데미지 \${g.dmg} · 탄창 \${g.mag} · 배율 \${g.zoom}x · 해금 Lv.\${g.level || 1}</small></div>\${btn}</div>\`;
       }).join('');
       const armorPrice = (S.armor + 1) * 500;
       const swayPrice = (S.sway + 1) * 600;
       body = `
-        <div class="sub">보유 코인 ${S.coins}</div>
+        <div class="sub">보유 코인 ${S.coins} · 레벨 ${levelInfo().level}</div>
+        <div class="sub">다음 레벨까지 ${levelInfo().need - levelInfo().current} XP</div>
+        <div class="bar"><i style="width:${levelInfo().progress}%"></i></div>
         ${gunRows}
         <div class="row"><div>방탄조끼 (Lv ${S.armor}/3)<small>최대 체력 +30</small></div>
           <button class="btn" data-act="up-armor" ${S.armor >= 3 || S.coins < armorPrice ? 'disabled' : ''}>${S.armor >= 3 ? 'MAX' : armorPrice + '코인'}</button></div>
@@ -803,7 +817,7 @@
       const id = a.slice(4);
       if (id === 'gren') {
         if (S.coins >= 300) { S.coins -= 300; S.grenades += 2; save(); }
-      } else if (GUNS[id] && !S.owned.includes(id) && S.coins >= GUNS[id].price) {
+      } else if (GUNS[id] && !S.owned.includes(id) && S.coins >= GUNS[id].price && levelInfo().level >= (GUNS[id].level || 1)) {
         S.coins -= GUNS[id].price; S.owned.push(id); save();
       }
       openMenu('shop');
@@ -841,8 +855,9 @@
   });
   window.addEventListener('mousemove', e => {
     if (!locked) return;
-    yaw -= e.movementX * 0.0022;
-    pitch = clamp(pitch - e.movementY * 0.0022, -0.45, 0.55);
+    const sens = ads ? 0.0011 : 0.0022;
+    yaw -= e.movementX * sens;
+    pitch = clamp(pitch - e.movementY * sens, -0.45, 0.55);
   });
   window.addEventListener('mousedown', e => {
     if (isTouch || state !== 'play') return;
@@ -917,8 +932,9 @@
         joyX = dx / max; joyY = dy / max;
         $('joyKnob').style.transform = `translate(${dx}px, ${dy}px)`;
       } else if (tch.identifier === lookId) {
-        yaw -= (tch.clientX - lookX) * 0.006;
-        pitch = clamp(pitch - (tch.clientY - lookY) * 0.006, -0.45, 0.55);
+        const sens = ads ? 0.0032 : 0.006;
+        yaw -= (tch.clientX - lookX) * sens;
+        pitch = clamp(pitch - (tch.clientY - lookY) * sens, -0.45, 0.55);
         lookX = tch.clientX; lookY = tch.clientY;
       }
     }
