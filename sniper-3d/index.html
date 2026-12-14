@@ -6,6 +6,21 @@
 <title>3D 저격 작전 - SNIPER OPS</title>
 <style>
   * { box-sizing: border-box; }
+  /* Minecraft-inspired voxel HUD */
+  body { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; image-rendering: pixelated; }
+  .hud { background: rgba(25, 25, 25, .82); border: 3px solid #b7b7b7; border-radius: 2px; box-shadow: 3px 3px 0 rgba(0,0,0,.45); padding: 8px 10px; text-shadow: 2px 2px #222; }
+  #tl { left: 10px; top: 10px; line-height: 1.45; }
+  #tr { right: 10px; top: 10px; line-height: 1.45; }
+  #bl { left: 10px; bottom: 10px; width: 190px; }
+  #br { right: 10px; bottom: 10px; text-align: right; line-height: 1.45; }
+  .bar { height: 13px; border: 2px solid #ddd; border-radius: 0; background: #333; }
+  .bar > i { background: repeating-linear-gradient(90deg,#55c94b 0 12px,#379c35 12px 15px); }
+  #cross { width: 18px; height: 18px; margin: -9px 0 0 -9px; }
+  #cross::before { left: 8px; width: 2px; height: 18px; }
+  #cross::after { top: 8px; height: 2px; width: 18px; }
+  .tbtn { border-radius: 3px; border: 3px solid #c6c6c6; background: rgba(45,45,45,.88); box-shadow: inset 2px 2px rgba(255,255,255,.12), 2px 2px #222; }
+  .tbtn.fire { border-radius: 3px; background: rgba(75,125,55,.94); }
+  .tbtn.on { background: #8b8b35; color: #fff; }
   html, body { margin: 0; height: 100%; background: #000; color: #eee; overflow: hidden; user-select: none;
     -webkit-user-select: none; -webkit-tap-highlight-color: transparent;
     font-family: Pretendard, -apple-system, "Segoe UI", "Malgun Gothic", sans-serif; }
@@ -59,8 +74,12 @@
   .tbtn.fire { width: 92px; height: 92px; font-size: 16px; background: rgba(210,60,60,.6); }
   .tbtn.on { background: rgba(255,209,102,.7); color: #111; }
   body.touch #tbtns { display: flex; }
-  body.touch #br { top: 110px; bottom: auto; }
-  body.touch #bl { top: 170px; bottom: auto; width: 220px; }
+  body.touch #br { top: 118px; bottom: auto; }
+  body.touch #bl { top: 118px; bottom: auto; width: 165px; }
+  body.touch #tbtns { right: 8px; bottom: 10px; gap: 7px; }
+  body.touch .grid2 { grid-template-columns: repeat(3, 54px); gap: 6px; }
+  body.touch .tbtn { width: 54px; height: 48px; font-size: 11px; }
+  body.touch .tbtn.fire { width: 82px; height: 64px; }
   body:not(.touch) #joyBase, body:not(.touch) #tbtns { display: none !important; }
 </style>
 </head>
@@ -260,19 +279,19 @@
     }
 
     // 머리 / 얼굴 위장 / 베레모
-    mesh(new THREE.SphereGeometry(0.22, 14, 10), skin, 0, 1.9, 0, 'head');
+    mesh(new THREE.BoxGeometry(0.42, 0.42, 0.42), skin, 0, 1.9, 0, 'head');
     if (soldier) {
       mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), 0x222222, -0.09, 1.86, -0.2, 'head');
       mesh(new THREE.BoxGeometry(0.1, 0.03, 0.02), 0x222222, 0.09, 1.86, -0.2, 'head');
     }
     if (kind === 'player') {
-      const beret = mesh(new THREE.SphereGeometry(0.24, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x161616, 0, 1.98, 0, 'head');
+      const beret = mesh(new THREE.BoxGeometry(0.58, 0.16, 0.52), 0x161616, 0, 2.04, 0, 'head');
       beret.rotation.z = 0.12;
       mesh(new THREE.BoxGeometry(0.08, 0.08, 0.02), 0xb8a25a, 0.06, 2.06, -0.24, 'head');
     } else if (kind === 'enemy') {
-      mesh(new THREE.SphereGeometry(0.26, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x333d2a, 0, 1.94, 0, 'head');
+      mesh(new THREE.BoxGeometry(0.48, 0.48, 0.48), 0x333d2a, 0, 1.94, 0, 'head');
     } else {
-      mesh(new THREE.SphereGeometry(0.235, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), 0x1a1a1a, 0, 1.95, 0, 'head');
+      mesh(new THREE.BoxGeometry(0.44, 0.44, 0.44), 0x1a1a1a, 0, 1.95, 0, 'head');
     }
 
     // 소총
@@ -572,12 +591,10 @@
     swayY = amp * 0.8 * (Math.cos(t * 1.7) * 0.6 + Math.sin(t * 4.1) * 0.4);
 
     // 카메라
-    const pivot = P.g.position.clone().add(V(0, 1.5, 0));
-    const dist = ads ? 1.1 : 3.2;
-    camera.position.copy(pivot)
-      .addScaledVector(r, ads ? 0.35 : 0.7)
-      .addScaledVector(f, -dist)
-      .add(V(0, ads ? 0.15 : 0.6, 0));
+    const pivot = P.g.position.clone().add(V(0, 1.62, 0));
+    // 마인크래프트처럼 캐릭터 뒤가 아닌 눈높이 1인칭 카메라
+    camera.position.copy(pivot);
+    camera.rotation.order = 'YXZ';
     aimTarget.copy(pivot).addScaledVector(dirFromAngles(yaw, pitch), 200);
     camera.lookAt(aimTarget);
     const targetFov = ads ? 60 / (g.zoom * 0.4) : 60;
