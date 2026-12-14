@@ -610,6 +610,7 @@
   }
 
   function startMission() {
+    knifeMode = false; refreshHeldItem();
     clearUnits();
     const g = GUNS[S.gun];
     kills = headshots = grenadeKills = civKills = 0;
