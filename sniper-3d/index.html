@@ -188,6 +188,7 @@
   scene.background = new THREE.Color(0x9fb8d6);
   scene.fog = new THREE.Fog(0x9fb8d6, 70, 260);
   const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+  scene.add(camera); // 카메라 부착형 1인칭 무기도 렌더링
   scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3b4a2a, 0.9));
   const sun = new THREE.DirectionalLight(0xffffff, 0.8);
   sun.position.set(40, 80, 30);
