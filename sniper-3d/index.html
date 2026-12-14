@@ -80,6 +80,10 @@
   body.touch #br { top: 118px; bottom: auto; }
   body.touch #bl { top: 118px; bottom: auto; width: 165px; }
   body.touch #tbtns { right: 8px; bottom: 10px; gap: 7px; }
+  body.touch #br { right: 8px; width: min(190px, 48vw); min-width: 0; box-sizing: border-box; padding: 7px 8px; font-size: 12px; }
+  body.touch #ammoTxt { font-size: 19px; letter-spacing: 0; }
+  body.touch #ammoPips { gap: 4px; }
+  body.touch #ammoPips i { width: 10px; height: 19px; }
   body.touch .grid2 { grid-template-columns: repeat(3, 54px); gap: 6px; }
   body.touch .tbtn { width: 54px; height: 48px; font-size: 11px; }
   body.touch .tbtn.fire { width: 82px; height: 64px; }
@@ -347,7 +351,7 @@
 
   // ---------- 상태 ----------
   let state = 'menu';
-  let yaw = 0, pitch = 0.05, ads = false, breathing = false, breathT = 0, breathTouch = false;
+  let yaw = 0, pitch = 0.05, ads = false;
   let swayX = 0, swayY = 0, wind = 0, t = 0;
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
   let timeLeft = 0, ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
@@ -494,6 +498,7 @@
     const g = GUNS[S.gun];
     if (ammo <= 0) { reload(); return; }
     ammo--;
+    if (ammo === 0) reload();
     pitch = clamp(pitch + 0.012, -0.45, 0.55);
 
     const origin = camera.position.clone();
@@ -622,8 +627,6 @@
       if (reloadT <= 0) { reloadT = 0; ammo = GUNS[S.gun].mag; toast('재장전 완료'); }
     }
 
-    // 호흡 (Shift 또는 터치 숨 버튼)
-    breathing = false; breathT = 0;
     knifeCooldown = Math.max(0, knifeCooldown-dt);
 
     // 이동 (키보드 + 터치 조이스틱)
@@ -657,7 +660,7 @@
     // 흔들림
     const g = GUNS[S.gun];
     let amp = (ads ? 0.0045 : 0.012) * (1 - 0.2 * S.sway) * (moving ? 1.6 : 1);
-    if (ads) amp *= breathing ? 0.18 : 0.62;
+    if (ads) amp *= 0.62;
     swayX = amp * (Math.sin(t * 2.1) * 0.7 + Math.sin(t * 5.3 + 1.3) * 0.3);
     swayY = amp * 0.8 * (Math.cos(t * 1.7) * 0.6 + Math.sin(t * 4.1) * 0.4);
 
