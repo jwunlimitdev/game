@@ -353,6 +353,7 @@
   let yaw = 0, pitch = 0.05, ads = false;
   let swayX = 0, swayY = 0, wind = 0, t = 0;
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
+  let killStreak = 0, bestStreak = 0, streakTimer = 0, lastDamageAt = -99;
   let ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
   let units = [], grenades = [], fxs = [], weaponDrops = [], knifeCooldown = 0;
   const keys = {};
@@ -425,7 +426,10 @@
     else {
       kills++;
       if (fromGren) grenadeKills++;
-      toast(fromGren ? '수류탄 처치!' : '처치!');
+      if (streakTimer > 0) killStreak++; else killStreak = 1;
+      streakTimer = 5;
+      bestStreak = Math.max(bestStreak, killStreak);
+      toast(killStreak >= 3 ? `🔥 ${killStreak}연속 처치! 보너스!` : (fromGren ? '수류탄 처치!' : '처치!'));
     }
   }
   function applyDamage(u, dmg, head, fromGren) {
@@ -439,6 +443,7 @@
   }
   function hurtPlayer(d) {
     if (state !== 'play' || P.hp <= 0) return;
+    lastDamageAt = t;
     P.hp = Math.max(0, P.hp - d);
     hurtT = 0.3;
     if (P.hp <= 0) endMission(false);
@@ -553,7 +558,8 @@
     clearUnits();
     const g = GUNS[S.gun];
     kills = headshots = grenadeKills = civKills = 0;
-    quota = 5 + S.mission * 3;
+    killStreak = bestStreak = 0; streakTimer = 0; lastDamageAt = -99;
+    quota = 4 + S.mission * 2;
     P.hp = maxHP();
     P.g.position.set(0, 0, 0);
     yaw = 0; pitch = 0.05; wind = 0;
@@ -572,7 +578,7 @@
     ads = false;
     joyX = joyY = 0; joyId = null; lookId = null;
     releaseMouse();
-    const coins = kills * 20 + headshots * 30 + (clear ? 150 * S.mission : 0);
+    const coins = kills * 20 + headshots * 30 + Math.max(0, bestStreak - 2) * 15 + (clear ? 150 * S.mission : 0);
     const honorDelta = kills * 10 + headshots * 25 + (clear ? 100 * S.mission : 0) - civKills * 50;
     const xpGain = kills * 15 + headshots * 10 + (clear ? 80 + S.mission * 10 : 0);
     addXP(xpGain);
@@ -614,6 +620,9 @@
     msgT -= dt;
     hurtT -= dt;
     if (kills >= quota) { endMission(true); return; }
+    streakTimer = Math.max(0, streakTimer - dt);
+    if (streakTimer === 0) killStreak = 0;
+    if (P.hp < maxHP() && t - lastDamageAt > 5) P.hp = Math.min(maxHP(), P.hp + 5 * dt);
 
     if (reloadT > 0) {
       reloadT -= dt;
@@ -671,9 +680,9 @@
     // 적 AI
     spawnT -= dt;
     if (spawnT <= 0) {
-      if (aliveEnemies() < Math.min(3 + S.mission, 10)) spawnUnit(false);
+      if (aliveEnemies() < Math.min(2 + S.mission, 6)) spawnUnit(false);
       if (S.mission >= 2 && aliveCivs() < 2 && Math.random() < 0.5) spawnUnit(true);
-      spawnT = rnd(3, 5);
+      spawnT = rnd(4, 6);
     }
     for (const u of units) {
       if (u.dead) { u.dyingT += dt; u.g.rotation.x = Math.min(Math.PI / 2, u.dyingT * 3); continue; }
@@ -689,12 +698,12 @@
         u.cool -= dt;
         const dp = u.g.position.distanceTo(P.g.position);
         if (u.cool <= 0 && dp < 70) {
-          u.cool = rnd(1.6, 2.6);
+          u.cool = rnd(2.4, 3.2);
           const from = u.g.position.clone().add(V(0, 1.5, 0));
           const to = P.g.position.clone().add(V(0, 1.2, 0));
           if (clearLine(from, to)) {
             tracer(from, to, 0xff6666);
-            if (Math.random() < (dp < 25 ? 0.45 : 0.3)) hurtPlayer(rnd(6, 12));
+            if (Math.random() < (dp < 25 ? 0.25 : 0.18)) hurtPlayer(rnd(4, 7));
           }
         }
       }
@@ -772,7 +781,7 @@
     if (tab === 'mission') {
       body = `
         <div class="sub">
-          ${S.mission}번째 작전 · 적 ${5 + S.mission * 3}명 처치<br>
+          ${S.mission}번째 작전 · 적 ${4 + S.mission * 2}명 처치<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
             ? '조작: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 발사/조준/수류탄/줍기/칼 버튼 (가로 화면 권장)'
