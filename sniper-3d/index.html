@@ -739,7 +739,9 @@
       <button class="btn go ghost" data-act="quit">작전 포기 (실패 처리)</button></div>`);
   }
 
+  let lastTouchActionAt = 0;
   function handleOverlayAction(e) {
+    if (e.type === 'click' && Date.now() - lastTouchActionAt < 700) return;
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const a = b.dataset.act;
@@ -773,6 +775,7 @@
   ov.addEventListener('pointerup', e => {
     if (e.pointerType === 'touch' && e.target.closest('[data-act]')) {
       e.preventDefault();
+      lastTouchActionAt = Date.now();
       handleOverlayAction(e);
     }
   });
