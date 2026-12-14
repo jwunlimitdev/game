@@ -189,8 +189,16 @@
   };
   let S = loadSave();
   function loadSave() {
-    try { return Object.assign(JSON.parse(JSON.stringify(DEF)), JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); }
-    catch (e) { return JSON.parse(JSON.stringify(DEF)); }
+    try {
+      const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+      const base = JSON.parse(JSON.stringify(DEF));
+      const loaded = raw && typeof raw === 'object' ? raw : {};
+      const merged = Object.assign(base, loaded);
+      merged.stats = Object.assign({}, DEF.stats, loaded.stats && typeof loaded.stats === 'object' ? loaded.stats : {});
+      merged.owned = Array.isArray(loaded.owned) ? loaded.owned : [...DEF.owned];
+      merged.medals = Array.isArray(loaded.medals) ? loaded.medals : [];
+      return merged;
+    } catch (e) { return JSON.parse(JSON.stringify(DEF)); }
   }
   function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
