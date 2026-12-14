@@ -135,6 +135,7 @@
   <div id="missionTxt">MISSION 1</div>
   <div id="levelTxt">LEVEL 1</div>
   <div id="killTxt">처치 0 / 0</div>
+  <div id="relicTxt">크리스털 0 / 4</div>
 </div>
 <div id="tr" class="hud">
   <div id="coinTxt">코인 0</div>
@@ -184,7 +185,7 @@
   // ---------- 데이터 ----------
   const SAVE_KEY = 'sniper3d_v1';
   const DEF = {
-    coins: 0, honor: 0, xp: 0, level: 1, owned: ['M24'], gun: 'M24', armor: 0, sway: 0, grenades: 3, grenadeBonus: 0, mission: 1,
+    coins: 0, honor: 0, xp: 0, level: 1, owned: ['M24'], gun: 'M24', armor: 0, sway: 0, grenades: 3, grenadeBonus: 0, mission: 1, relicsFound: 0,
     medals: [], stats: { kills: 0, headshots: 0, grenadeKills: 0, clears: 0, cleanClears: 0 }
   };
   let S = loadSave();
@@ -433,7 +434,7 @@
   let kills = 0, headshots = 0, grenadeKills = 0, civKills = 0, quota = 0;
   let killStreak = 0, bestStreak = 0, streakTimer = 0, lastDamageAt = -99;
   let ammo = 5, reloadT = 0, spawnT = 0, hurtT = 0, msgT = 0;
-  let units = [], grenades = [], fxs = [], weaponDrops = [], knifeCooldown = 0;
+  let units = [], grenades = [], fxs = [], weaponDrops = [], relicPickups = [], relicCount = 0, relicTime = 0, knifeCooldown = 0;
   const keys = {};
   let locked = false;
   const aimTarget = V(0, 0, 0);
@@ -632,7 +633,45 @@
   }
 
   // ---------- 미션 ----------
+  function clearRelics() {
+    for (const r of relicPickups) scene.remove(r.mesh);
+    relicPickups = [];
+    relicCount = 0;
+  }
+  function spawnRelics() {
+    clearRelics();
+    const colors = [0x65eaff, 0xb58cff, 0x8cffb0, 0xffd166];
+    for (let i = 0; i < 4; i++) {
+      const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), new THREE.MeshLambertMaterial({color:colors[i], emissive:colors[i], emissiveIntensity:0.38}));
+      let x = 0, z = 0, tries = 0;
+      do { x = rnd(-95,95); z = rnd(-95,95); tries++; } while ((Math.hypot(x,z)<18 || blockedAt({x,z})) && tries<40);
+      gem.position.set(x, 1.25, z);
+      scene.add(gem);
+      relicPickups.push({mesh:gem, baseY:1.25, phase:rnd(0,Math.PI*2), color:colors[i]});
+    }
+  }
+  function updateRelics(dt) {
+    relicTime += dt;
+    for (let i = relicPickups.length - 1; i >= 0; i--) {
+      const r = relicPickups[i];
+      r.mesh.rotation.y += dt * 1.5;
+      r.mesh.position.y = r.baseY + Math.sin(relicTime * 2.4 + r.phase) * 0.18;
+      if (r.mesh.position.distanceTo(P.g.position) < 2.8) {
+        scene.remove(r.mesh);
+        relicPickups.splice(i,1);
+        relicCount++;
+        S.relicsFound = (S.relicsFound || 0) + 1;
+        S.coins += 25;
+        addXP(20);
+        save();
+        toast(`크리스털 발견! ${relicCount}/4 · 코인 +25`);
+      }
+    }
+    $('relicTxt').textContent = `크리스털 ${relicCount} / 4`;
+  }
+
   function clearUnits() {
+    clearRelics();
     for (const u of units) scene.remove(u.g);
     units = [];
     for (const g of grenades) scene.remove(g.m);
@@ -657,10 +696,12 @@
     kills = headshots = grenadeKills = civKills = 0;
     killStreak = bestStreak = 0; streakTimer = 0; lastDamageAt = -99;
     quota = 4 + S.mission * 2;
+    relicTime = 0;
     P.hp = maxHP();
     P.g.position.set(0, 0, 0);
     yaw = 0; pitch = 0.05; wind = 0;
     ammo = g.mag; reloadT = 0; spawnT = 1.5; hurtT = 0; S.grenades = 3 + (S.grenadeBonus || 0); save();
+    spawnRelics();
     for (let i = 0; i < Math.min(2 + S.mission, 6); i++) spawnUnit(false);
     if (S.mission >= 2) for (let i = 0; i < 1 + Math.floor(S.mission / 3); i++) spawnUnit(true);
     state = 'play';
@@ -675,7 +716,8 @@
     ads = false;
     joyX = joyY = 0; joyId = null; lookId = null;
     releaseMouse();
-    const coins = kills * 20 + headshots * 30 + Math.max(0, bestStreak - 2) * 15 + (clear ? 150 * S.mission : 0);
+    const relicBonus = clear && relicCount === 4 ? 120 : 0;
+    const coins = kills * 20 + headshots * 30 + Math.max(0, bestStreak - 2) * 15 + (clear ? 150 * S.mission : 0) + relicBonus;
     const honorDelta = kills * 10 + headshots * 25 + (clear ? 100 * S.mission : 0) - civKills * 50;
     const xpGain = kills * 15 + headshots * 10 + (clear ? 80 + S.mission * 10 : 0);
     addXP(xpGain);
@@ -704,6 +746,7 @@
         <div class="sub">처치 ${kills} · 헤드샷 ${headshots} · 민간인 사살 ${civKills}</div>
         <div class="row"><span>획득 코인</span><b>+${coins}</b></div>
         <div class="row"><span>경험치</span><b>+${xpGain} XP</b></div>
+        <div class="row"><span>탐험 보너스</span><b>${relicCount}/4 수집 · ${relicBonus ? '+120 코인' : '완료 보너스 미획득'}</b></div>
         <div class="row"><span>현재 레벨</span><b>Lv. ${levelInfo().level}</b></div>
         <div class="row"><span>명예 변동</span><b>${honorDelta >= 0 ? '+' : ''}${honorDelta}</b></div>
         ${newMedals.length ? `<div class="row"><span>새 훈장</span><b style="color:#ffd166">${newMedals.join(', ')} (+200 명예)</b></div>` : ''}
@@ -714,6 +757,7 @@
   // ---------- 업데이트 ----------
   function update(dt) {
     t += dt;
+    updateRelics(dt);
     msgT -= dt;
     hurtT -= dt;
     if (kills >= quota) { endMission(true); return; }
@@ -892,6 +936,8 @@
       body = `
         <div class="sub">
           ${S.mission}번째 작전 · 적 ${4 + S.mission * 2}명 처치<br>
+          <b style="color:#8cecff">추가 탐험 목표: 빛나는 크리스털 4개 찾기</b><br>
+          크리스털 1개당 코인 25 + XP 20, 전부 모으면 작전 성공 시 추가 코인 120!<br>
           다음 환경: <b style="color:#ffd166">${previewBiome.name}</b> · 매 작전마다 배경 환경이 무작위로 바뀝니다.<br>
           ${S.mission >= 2 ? '파란 옷 민간인이 섞여 있습니다. 민간인을 쏘면 명예가 깎여요.<br>' : ''}
           ${isTouch
@@ -926,6 +972,7 @@
           <div>${S.medals.includes(m.id) ? '★ ' : '☆ '}${m.name}<small>${m.desc}</small></div></div>`).join('');
       body = `
         <div class="sub">명예 ${S.honor} · 계급 ${ri.name}${ri.next ? ` (다음 ${ri.nextName}까지 ${ri.next - S.honor})` : ''}</div>
+        <div class="sub">누적 크리스털 발견: ${S.relicsFound || 0}개</div>
         <div class="bar"><i style="width:${prog}%"></i></div>
         <div class="sub" style="margin-top:12px">누적: 처치 ${S.stats.kills} · 헤드샷 ${S.stats.headshots} · 작전 성공 ${S.stats.clears}</div>
         ${medals}`;
