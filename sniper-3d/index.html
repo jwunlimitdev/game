@@ -101,6 +101,10 @@
   .medal { opacity: .4; }
   .medal.got { opacity: 1; color: #ffd166; }
 
+  #baseReturn { display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;padding:13px 22px;border:2px solid #d8c27e;background:#263b35;color:#f4e7bd;font:900 14px ui-monospace,monospace;box-shadow:3px 3px 0 #111; }
+  body.base-mode #baseReturn { display:block; }
+  body.base-mode #tl,body.base-mode #tr,body.base-mode #bl,body.base-mode #br,body.base-mode #cross,body.base-mode #scope,body.base-mode #hurt,body.base-mode #msg { display:none!important; }
+  body.base-mode #tbtns { display:none!important; }
   /* 터치 UI */
   #joyBase { position: fixed; width: 120px; height: 120px; border-radius: 50%; display: none; pointer-events: none;
     background: rgba(255,255,255,.1); border: 2px solid rgba(255,255,255,.3); z-index: 5; }
@@ -201,6 +205,7 @@
   </div>
 </div>
 
+<button id="baseReturn" type="button">기지 복귀</button>
 <div id="ov"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -309,6 +314,41 @@
     else addObs(x, z, rnd(2, 3), rnd(2, 4), rnd(2, 3), 0x555a60, rnd(0, 3));
   }
   const blockedAt = p => obstacleBoxes.some(b => b.containsPoint(V(p.x, 0.5, p.z)));
+
+  // ---------- 자유 탐험용 3D 군사기지 ----------
+  const baseGroup = new THREE.Group();
+  scene.add(baseGroup);
+  const baseMat = c => new THREE.MeshLambertMaterial({color:c});
+  function baseBox(x,y,z,w,h,d,color) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),baseMat(color));
+    m.position.set(x,y+h/2,z); baseGroup.add(m); return m;
+  }
+  function buildBaseWorld() {
+    baseBox(0,-.12,0,150,.2,150,0x59635b);
+    baseBox(0,.015,-43,22,.04,62,0x343d3b);
+    for(let z=-70;z<-12;z+=10) baseBox(0,.05,z,.55,.025,4,0xd8d1a5);
+    baseBox(-35,0,-28,30,13,23,0x66756b);
+    baseBox(-35,0,-16,18,9,.5,0x283b38);
+    for(let x=-42;x<=-28;x+=4) baseBox(x,0,-15.65,.18,8,.18,0x9ba895);
+    baseBox(39,0,-27,5,20,5,0x65776b);
+    baseBox(39,20,-27,11,4,11,0x879487);
+    baseBox(39,24,-27,8,.35,8,0x344b45);
+    baseBox(49,0,20,1.2,15,1.2,0x596b61);
+    const dish = new THREE.Mesh(new THREE.CylinderGeometry(4.5,4.5,.35,24),baseMat(0xb4b99e));
+    dish.position.set(49,16,20); dish.rotation.x=.25; baseGroup.add(dish);
+    baseBox(25,0,34,22,7,15,0x586b60);
+    baseBox(25,0,26.3,12,5,.35,0x293d38);
+    baseBox(-48,0,32,9,5,9,0x65766a);
+    for(let x=-68;x<=68;x+=8){baseBox(x,0,-70,.35,3,.35,0x303c35);baseBox(x,2.8,-70,.7,.25,.7,0xb2a77c);}
+    for(let z=-70;z<=70;z+=8){baseBox(-70,0,z,.35,3,.35,0x303c35);baseBox(70,0,z,.35,3,.35,0x303c35);}
+    for(const x of [-13,13]) for(const z of [-57,-35,-13,9,31,53]) {
+      baseBox(x,.1,z,.35,5,.35,0x343f39);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.5,.25,1.5),baseMat(0xf0d99a));lamp.position.set(x,5.2,z);baseGroup.add(lamp);
+    }
+    for(let i=0;i<4;i++){baseBox(-12+i*8,.1,48,4,1.5,7,[0x59685b,0x777d70,0x4c5b54,0x77745f][i]);baseBox(-12+i*8,1.6,48,2.5,.8,3,0x303a37);}
+  }
+  buildBaseWorld();
+  baseGroup.visible = false;
   // ---------- 매 작전 환경 변화 ----------
   const BIOMES = [
     {name:'초록 협곡', sky:0x9fb8d6, fog:0x9fb8d6, ground:0x52703a, light:0.85},
@@ -724,6 +764,32 @@
     if (document.pointerLockElement) document.exitPointerLock();
   }
 
+  function enterBaseExplore() {
+    releaseMouse();
+    state = 'base';
+    ov.style.display = 'none';
+    document.body.classList.add('base-mode');
+    obstacleMeshes.forEach(m => m.visible = false);
+    baseGroup.visible = true;
+    ground.material.color.setHex(0x59635b);
+    P.g.position.set(0,0,57); P.g.visible = false;
+    yaw = 0; pitch = 0.02; ads = false;
+    joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
+    camera.fov = 70; camera.updateProjectionMatrix();
+    if(!isTouch) captureMouse();
+  }
+  function leaveBaseExplore() {
+    releaseMouse();
+    state = 'menu';
+    document.body.classList.remove('base-mode');
+    baseGroup.visible = false;
+    obstacleMeshes.forEach(m => m.visible = true);
+    ground.material.color.setHex(currentBiome.ground);
+    P.g.position.set(0,0,0); P.g.visible = false;
+    camera.fov = 60; camera.updateProjectionMatrix();
+    openMenu('mission');
+  }
+
   function startMission() {
     knifeMode = false; refreshHeldItem();
     const biome = changeBiome();
@@ -954,6 +1020,24 @@
     document.querySelectorAll('.tbtn[data-tb="pickup"]').forEach(b => b.classList.toggle('on', nearDrop));
   }
 
+  function updateBaseExplore(dt) {
+    const f=V(-Math.sin(yaw),0,-Math.cos(yaw));
+    const r=V(Math.cos(yaw),0,-Math.sin(yaw));
+    const mv=V(0,0,0);
+    if(keys.KeyW) mv.add(f); if(keys.KeyS) mv.sub(f);
+    if(keys.KeyD) mv.add(r); if(keys.KeyA) mv.sub(r);
+    if(joyX||joyY){mv.addScaledVector(r,joyX);mv.addScaledVector(f,-joyY);}
+    if(mv.lengthSq()>0.0001){
+      mv.normalize().multiplyScalar(9*dt);
+      P.g.position.x=clamp(P.g.position.x+mv.x,-63,63);
+      P.g.position.z=clamp(P.g.position.z+mv.z,-63,63);
+    }
+    const eye=P.g.position.clone().add(V(0,1.7,0));
+    camera.position.copy(eye); camera.rotation.order='YXZ';
+    aimTarget.copy(eye).addScaledVector(dirFromAngles(yaw,pitch),100);
+    camera.lookAt(aimTarget);
+  }
+
   // ---------- 메뉴 ----------
   const ov = $('ov');
   function showOverlay(html) {
@@ -1021,6 +1105,7 @@
       </div>
       <div class="base-kicker">MILITARY BASE / COMMAND CENTER</div>
       <h1>SNIPER OPS</h1>
+      <button class="btn ghost" style="width:100%;margin:5px 0 10px" data-act="explore-base">기지 자유롭게 둘러보기</button>
       <div class="sub">계급 <b style="color:#ffd166">${ri.name}</b> · 명예 ${S.honor} · 코인 ${S.coins}</div>
       <div class="tabs">${tabs}</div>
       ${body}
@@ -1044,6 +1129,7 @@
     if (!b) return;
     const a = b.dataset.act;
     if (a === 'start') startMission();
+    else if (a === 'explore-base') enterBaseExplore();
     else if (a === 'claim-daily') {
       if (!dailyClaimed()) {
         const reward = 120 + Math.min(180, (S.level || 1) * 10);
@@ -1104,7 +1190,8 @@
     pitch = clamp(pitch - e.movementY * sens, -0.45, 0.55);
   });
   window.addEventListener('mousedown', e => {
-    if (isTouch || state !== 'play') return;
+    if (isTouch || (state !== 'play' && state !== 'base')) return;
+    if (state === 'base') { if (!locked) captureMouse(); return; }
     if (!locked) { captureMouse(); return; }
     if (e.button === 0) fire();
     if (e.button === 2) ads = true;
@@ -1144,7 +1231,7 @@
   }
 
   function onTouchStart(e) {
-    if (!isTouch || state !== 'play') return;
+    if (!isTouch || (state !== 'play' && state !== 'base')) return;
     e.preventDefault();
     for (const tch of e.changedTouches) {
       const el = document.elementFromPoint(tch.clientX, tch.clientY);
@@ -1166,7 +1253,7 @@
     }
   }
   function onTouchMove(e) {
-    if (!isTouch || state !== 'play') return;
+    if (!isTouch || (state !== 'play' && state !== 'base')) return;
     e.preventDefault();
     for (const tch of e.changedTouches) {
       if (tch.identifier === joyId) {
@@ -1193,6 +1280,7 @@
       if (tch.identifier === lookId) lookId = null;
     }
   }
+  $('baseReturn').addEventListener('click', leaveBaseExplore);
   window.addEventListener('touchstart', onTouchStart, { passive: false });
   window.addEventListener('touchmove', onTouchMove, { passive: false });
   window.addEventListener('touchend', onTouchEnd);
@@ -1210,6 +1298,7 @@
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (state === 'play') update(dt);
+    else if (state === 'base') updateBaseExplore(dt);
     renderer.render(scene, camera);
     requestAnimationFrame(loop);
   }
