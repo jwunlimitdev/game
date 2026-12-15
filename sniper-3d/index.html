@@ -103,6 +103,8 @@
 
   #baseReturn { display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;padding:13px 22px;border:2px solid #d8c27e;background:#263b35;color:#f4e7bd;font:900 14px ui-monospace,monospace;box-shadow:3px 3px 0 #111; }
   body.base-mode #baseReturn { display:block; }
+  #baseHint { display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:12;padding:9px 13px;background:rgba(12,22,19,.78);border:1px solid #87957e;color:#f0e8c9;font:700 12px ui-monospace,monospace;white-space:nowrap;pointer-events:none; }
+  body.base-mode #baseHint { display:block; }
   body.base-mode #tl,body.base-mode #tr,body.base-mode #bl,body.base-mode #br,body.base-mode #cross,body.base-mode #scope,body.base-mode #hurt,body.base-mode #msg { display:none!important; }
   body.base-mode #tbtns { display:none!important; }
   /* 터치 UI */
@@ -205,6 +207,7 @@
   </div>
 </div>
 
+<div id="baseHint">WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험</div>
 <button id="baseReturn" type="button">기지 복귀</button>
 <div id="ov"></div>
 
@@ -776,7 +779,8 @@
     yaw = 0; pitch = 0.02; ads = false;
     joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
     camera.fov = 70; camera.updateProjectionMatrix();
-    if(!isTouch) captureMouse();
+    if(isTouch) $('baseHint').textContent='왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경';
+    else $('baseHint').textContent='WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
   }
   function leaveBaseExplore() {
     releaseMouse();
@@ -1184,14 +1188,14 @@
     }
   });
   window.addEventListener('mousemove', e => {
-    if (!locked) return;
-    const sens = ads ? 0.0011 : 0.0022;
+    if (!locked && state !== 'base') return;
+    const sens = state === 'base' ? 0.0035 : (ads ? 0.0011 : 0.0022);
     yaw -= e.movementX * sens;
     pitch = clamp(pitch - e.movementY * sens, -0.45, 0.55);
   });
   window.addEventListener('mousedown', e => {
     if (isTouch || (state !== 'play' && state !== 'base')) return;
-    if (state === 'base') { if (!locked) captureMouse(); return; }
+    if (state === 'base') return;
     if (!locked) { captureMouse(); return; }
     if (e.button === 0) fire();
     if (e.button === 2) ads = true;
@@ -1201,6 +1205,7 @@
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (e.repeat) return;
+    if (state === 'base') return;
     if (e.code === 'KeyG') throwGrenade();
     if (e.code === 'KeyE') collectWeapon();
     if (e.code === 'KeyF') toggleKnife();
