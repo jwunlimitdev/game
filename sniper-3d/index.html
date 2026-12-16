@@ -106,6 +106,9 @@
   #planeAction {display:none;position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:13;padding:13px 20px;border:2px solid #e2c875;background:#263b35;color:#fff0bf;font-weight:900;font-size:14px;white-space:nowrap;}
   body.base-mode.near-plane #planeAction {display:block;}
   body.base-mode.flying #planeAction {display:block;bottom:82px;}
+  #planeControls {display:none;position:fixed;right:14px;bottom:82px;z-index:13;gap:8px;flex-direction:column;}
+  #planeControls button {padding:12px 15px;background:#263b35;color:#fff0bf;border:1px solid #d8c27e;font-weight:900;touch-action:none;}
+  body.base-mode.flying #planeControls {display:flex;}
   #planeHud {display:none;position:fixed;top:55px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;background:#15251dcc;color:#fff0bf;border:1px solid #b9b17f;font:800 12px ui-monospace,monospace;white-space:nowrap;pointer-events:none;}
   body.base-mode.flying #planeHud {display:block;}
 
@@ -215,6 +218,7 @@
 
 <div id="baseHint">WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험</div>
 <div id="planeHud">비행 중 · 고도 0m</div>
+<div id="planeControls"><button id="planeUp" type="button">▲ 상승</button><button id="planeDown" type="button">▼ 하강</button></div>
 <button id="planeAction" type="button">✈ 전투기 탑승</button>
 <button id="baseReturn" type="button">기지 복귀</button>
 <div id="ov"></div>
@@ -1075,7 +1079,7 @@
     flying=true; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0;
     plane.position.copy(planeStart); plane.rotation.set(0,0,0);
     document.body.classList.remove('near-plane'); document.body.classList.add('flying');
-    $('planeAction').textContent='기지에 착륙하고 내리기';
+    $('planeAction').textContent='활주로에 착륙하고 내리기';
     $('baseHint').textContent='W/S 속도 · A/D 방향 · Space 상승 · Shift 하강';
     if(isTouch) $('baseHint').textContent='왼쪽 드래그로 방향·속도 · 오른쪽 드래그로 시점 · 버튼으로 착륙';
   }
@@ -1085,7 +1089,7 @@
     plane.position.set(0,.65,-48); plane.rotation.set(0,0,0);
     P.g.position.set(0,0,-39); yaw=0; pitch=0;
     document.body.classList.remove('flying');
-    $('planeAction').textContent='✈ 전투기 탑승';
+    $('planeAction').textContent='✈ 전투기 탑승'; camera.fov=70;camera.updateProjectionMatrix();
     $('baseHint').textContent=isTouch?'왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경':'WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
   }
   function updatePlaneFlight(dt){
@@ -1094,7 +1098,7 @@
     const turn=(keys.KeyD?1:0)-(keys.KeyA?1:0);
     planeYaw-=turn*1.05*dt;
     if(isTouch){planeYaw-=joyX*1.1*dt;planeSpeed=clamp(planeSpeed+(-joyY)*12*dt,0,32);}
-    const climb=(keys.Space?1:0)-(keys.ShiftLeft||keys.ShiftRight?1:0);
+    const climb=(keys.Space||keys.PlaneUp?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.PlaneDown?1:0);
     planePitch=clamp(planePitch+climb*1.1*dt,-.45,.55);
     planeAltitude=clamp(planeAltitude+planePitch*planeSpeed*.35*dt,0,55);
     if(planeAltitude===0&&planePitch<0)planePitch=0;
@@ -1260,6 +1264,7 @@
   window.addEventListener('mousemove', e => {
     if (!locked && state !== 'base') return;
     const sens = state === 'base' ? 0.0035 : (ads ? 0.0011 : 0.0022);
+    if(state==='base' && flying){planeYaw-=e.movementX*.003;planePitch=clamp(planePitch-e.movementY*.002,-.5,.6);return;}
     yaw -= e.movementX * sens;
     pitch = clamp(pitch - e.movementY * sens, -0.45, 0.55);
   });
@@ -1308,6 +1313,7 @@
 
   function onTouchStart(e) {
     if (!isTouch || (state !== 'play' && state !== 'base')) return;
+    if(e.target.closest && (e.target.closest('#planeAction')||e.target.closest('#planeUp')||e.target.closest('#planeDown'))) return;
     e.preventDefault();
     for (const tch of e.changedTouches) {
       const el = document.elementFromPoint(tch.clientX, tch.clientY);
@@ -1341,8 +1347,13 @@
         $('joyKnob').style.transform = `translate(${dx}px, ${dy}px)`;
       } else if (tch.identifier === lookId) {
         const sens = ads ? 0.0032 : 0.006;
-        yaw -= (tch.clientX - lookX) * sens;
-        pitch = clamp(pitch - (tch.clientY - lookY) * sens, -0.45, 0.55);
+        if(state==='base' && flying){
+          planeYaw-=(tch.clientX-lookX)*.006;
+          planePitch=clamp(planePitch-(tch.clientY-lookY)*.004,-.5,.6);
+        } else {
+          yaw -= (tch.clientX - lookX) * sens;
+          pitch = clamp(pitch - (tch.clientY - lookY) * sens, -0.45, 0.55);
+        }
         lookX = tch.clientX; lookY = tch.clientY;
       }
     }
@@ -1357,7 +1368,18 @@
     }
   }
   $('baseReturn').addEventListener('click', leaveBaseExplore);
-  $('planeAction').addEventListener('click',()=>{if(flying)exitPlane();else if(document.body.classList.contains('near-plane'))boardPlane();});
+  $('planeAction').addEventListener('click',()=>{
+    if(flying){
+      if(planeAltitude<3 && Math.abs(plane.position.x)<13 && plane.position.z>-76 && plane.position.z<-9) exitPlane();
+      else toast('활주로 위에서 고도를 낮추면 착륙할 수 있어요!');
+    } else if(document.body.classList.contains('near-plane')) boardPlane();
+  });
+  $('planeUp').addEventListener('pointerdown',()=>keys.PlaneUp=true);
+  $('planeUp').addEventListener('pointerup',()=>keys.PlaneUp=false);
+  $('planeUp').addEventListener('pointercancel',()=>keys.PlaneUp=false);
+  $('planeDown').addEventListener('pointerdown',()=>keys.PlaneDown=true);
+  $('planeDown').addEventListener('pointerup',()=>keys.PlaneDown=false);
+  $('planeDown').addEventListener('pointercancel',()=>keys.PlaneDown=false);
   window.addEventListener('touchstart', onTouchStart, { passive: false });
   window.addEventListener('touchmove', onTouchMove, { passive: false });
   window.addEventListener('touchend', onTouchEnd);
