@@ -341,20 +341,20 @@
   function buildBaseWorld() {
     baseBox(0,-.12,0,150,.2,150,0x59635b);
     // 넓고 눈에 띄는 활주로: 기지 중앙에서 전투기 시작 위치까지 연결
-    baseBox(0,.015,-22,42,.12,116,0x303633);
+    baseBox(0,.16,-22,48,.24,116,0x454d49);
     // 활주로 양쪽 가장자리와 중앙 유도선
-    baseBox(-19.8,.09,-22,.55,.035,112,0xf0edda);
-    baseBox(19.8,.09,-22,.55,.035,112,0xf0edda);
-    for(let z=-76;z<=32;z+=12) baseBox(0,.105,z,.85,.035,5.5,0xf8e9b8);
+    baseBox(-22.8,.30,-22,.9,.08,112,0xffffff);
+    baseBox(22.8,.30,-22,.9,.08,112,0xffffff);
+    for(let z=-76;z<=32;z+=10) baseBox(0,.30,z,1.25,.08,6.5,0xfff3c4);
     // 양 끝의 넓은 착륙 구역 표시
     for(let x=-17;x<=17;x+=4){
-      baseBox(x,.105,-82,1.8,.035,6,0xf8e9b8);
-      baseBox(x,.105,38,1.8,.035,6,0xf8e9b8);
+      baseBox(x,.30,-82,2.2,.08,7,0xffffff);
+      baseBox(x,.30,38,2.2,.08,7,0xffffff);
     }
     // 활주로 양옆 유도등
     for(let z=-82;z<=38;z+=8) for(const x of [-22,22]){
       const light=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),baseMat(0xf5e6a4));
-      light.position.set(x,.24,z);baseGroup.add(light);
+      light.position.set(x,.43,z);baseGroup.add(light);
     }
     // 활주로와 격납고를 잇는 유도로 및 계류장
     baseBox(-8,.02,-5,18,.06,24,0x454d48);
@@ -817,10 +817,10 @@
     obstacleMeshes.forEach(m => m.visible = false);
     baseGroup.visible = true;
     ground.material.color.setHex(0x59635b);
-    P.g.position.set(0,0,48); P.g.visible = false;
+    P.g.position.set(0,0,30); P.g.visible = false;
     flying=false; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; plane.position.copy(planeStart); plane.rotation.set(0,0,0);
     document.body.classList.remove('flying','near-plane'); $('planeAction').textContent='✈ 전투기 탑승';
-    yaw = 0; pitch = 0.02; ads = false;
+    yaw = 0; pitch = -0.28; ads = false;
     joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
     camera.fov = 70; camera.updateProjectionMatrix();
     if(isTouch) $('baseHint').textContent='왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경';
@@ -1104,7 +1104,7 @@
     if(!flying) return;
     flying=false; planeSpeed=0; planeAltitude=0;
     plane.position.set(0,.65,-48); plane.rotation.set(0,0,0);
-    P.g.position.set(0,0,-39); yaw=0; pitch=0;
+    P.g.position.set(0,0,-39); yaw=0; pitch=-0.08;
     document.body.classList.remove('flying');
     $('planeAction').textContent='✈ 전투기 탑승'; camera.fov=70;camera.updateProjectionMatrix();
     $('baseHint').textContent=isTouch?'왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경':'WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
