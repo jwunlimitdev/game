@@ -218,7 +218,7 @@
 
 <div id="baseHint">WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험</div>
 <div id="planeHud">비행 중 · 고도 0m</div>
-<div id="planeControls"><div class="planePad"><button id="planeLeft" type="button">◀ 좌회전</button><button id="planeRight" type="button">우회전 ▶</button></div><button id="planeForward" type="button">▲ 가속</button><button id="planeBack" type="button">▼ 감속</button><div class="planePad"><button id="planeUp" type="button">↗ 상승</button><button id="planeDown" type="button">↘ 하강</button></div></div>
+<div id="planeControls"><button id="planeForward" type="button">▲ 가속</button><button id="planeBack" type="button">▼ 감속</button><div class="planePad"><button id="planeUp" type="button">↗ 상승</button><button id="planeDown" type="button">↘ 하강</button></div></div>
 <button id="planeAction" type="button">✈ 전투기 탑승</button>
 <button id="baseReturn" type="button">기지 복귀</button>
 <div id="ov"></div>
@@ -1432,7 +1432,7 @@
       else toast('활주로 위에서 고도를 낮추면 착륙할 수 있어요!');
     } else if(document.body.classList.contains('near-plane')) boardPlane();
   });
-  const planeButtonKeys = {planeLeft:'PlaneLeft',planeRight:'PlaneRight',planeForward:'PlaneForward',planeBack:'PlaneBack'};
+  const planeButtonKeys = {planeForward:'PlaneForward',planeBack:'PlaneBack'};
   for(const [id,key] of Object.entries(planeButtonKeys)){
     const el=$(id);
     el.addEventListener('pointerdown',e=>{e.preventDefault();keys[key]=true;});
