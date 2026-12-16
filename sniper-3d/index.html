@@ -297,7 +297,7 @@
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fb8d6);
   scene.fog = new THREE.Fog(0x9fb8d6, 70, 260);
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2200);
   scene.add(camera); // 카메라 부착형 1인칭 무기도 렌더링
   scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3b4a2a, 0.9));
   const sun = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -340,7 +340,7 @@
   }
   function buildBaseWorld() {
     // 바닥과 높이를 분리한 고대비 활주로. 모든 표식은 포장면보다 위에 배치한다.
-    baseBox(0,-.12,0,1800,.2,1800,0x59635b);
+    baseBox(0,-.12,0,3000,.2,3000,0x59635b);
     baseBox(0,.12,-22,64,.36,116,0x252c2b);
     // 가장자리의 굵은 흰색 선
     baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
@@ -416,14 +416,14 @@
     // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
     for(let n=0;n<32;n++){
       const a=n/32*Math.PI*2;
-      const radius=690+(n%4)*28;
+      const radius=1190+(n%4)*42;
       const x=Math.cos(a)*radius, z=Math.sin(a)*radius;
       const h=35+(n%5)*13, w=70+(n%3)*35;
       const hill=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),baseMat(n%2?0x53665a:0x647365));
       hill.position.set(x,h/2-1,z); baseGroup.add(hill);
     }
     // 멀리서도 위치를 파악할 수 있는 관측 타워와 격납고형 표지 건물
-    for(const [x,z,c] of [[-420,-360,0x65766a],[410,-430,0x65766a],[450,390,0x65766a],[-460,420,0x65766a]]){
+    for(const [x,z,c] of [[-820,-700,0x65766a],[810,-850,0x65766a],[900,780,0x65766a],[-920,840,0x65766a]]){
       baseBox(x,0,z,24,18,24,c);
       baseBox(x,18,z,30,2,30,0x344b45);
     }
@@ -473,6 +473,48 @@
     {x:-48,z:32,w:9,d:9,h:5},
     {x:49,z:20,w:1.2,d:1.2,h:15}
   ];
+  // 비행 코스: 고리 10개를 통과하며 방향과 고도를 바꾸는 수집 챌린지
+  const flightGateSpecs=[
+    [-35,34,-190],[35,48,-340],[90,62,-500],[10,42,-660],
+    [-110,70,-820],[-40,52,-990],[115,82,-1160],[35,58,-1320],
+    [-125,92,-1480],[0,68,-1650]
+  ];
+  const flightGates=[];
+  for(let i=0;i<flightGateSpecs.length;i++){
+    const [x,y,z]=flightGateSpecs[i];
+    const g=new THREE.Group();
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(10,1.15,10,32),new THREE.MeshBasicMaterial({color:i%2?0x55eaff:0xffd45a}));
+    g.add(ring);
+    const core=new THREE.Mesh(new THREE.TorusGeometry(7.8,.22,6,32),new THREE.MeshBasicMaterial({color:0xffffff}));
+    g.add(core);
+    const marker=new THREE.Mesh(new THREE.OctahedronGeometry(2.1,0),new THREE.MeshBasicMaterial({color:0xfff1a8}));
+    marker.position.y=14;g.add(marker);
+    g.position.set(x,y,z);baseGroup.add(g);
+    flightGates.push({group:g,position:V(x,y,z),passed:false});
+  }
+  let planeGateIndex=0, planeGateFlash=0;
+  function resetFlightCourse(){
+    planeGateIndex=0;planeGateFlash=0;
+    flightGates.forEach((g,i)=>{g.passed=false;g.group.visible=true;g.group.scale.setScalar(1);});
+    $('planeHud').textContent='비행 챌린지 · 고리 0 / '+flightGates.length;
+  }
+  function updateFlightCourse(dt){
+    planeGateFlash=Math.max(0,planeGateFlash-dt);
+    const gate=flightGates[planeGateIndex];
+    if(!gate) return;
+    gate.group.rotation.z+=dt*.55;
+    if(plane.position.distanceTo(gate.position)<12){
+      gate.passed=true;gate.group.visible=false;planeGateIndex++;
+      planeSpeed=Math.min(100,planeSpeed+9);
+      toast('체크포인트 통과! 속도 부스트 + 다음 고리');
+      if(planeGateIndex===flightGates.length){
+        const reward=250;
+        S.coins+=reward;save();
+        toast('비행 코스 완주! +'+reward+' 코인');
+        resetFlightCourse();
+      }
+    }
+  }
   function planeCrash(){
     if(planeCrashTimer>0) return;
     planeCrashTimer=1.25; planeSpeed=0; plane.visible=false;
@@ -1201,12 +1243,13 @@
 
   function boardPlane(){
     if(flying) return;
-    flying=true; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0;
+    flying=true; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; resetFlightCourse();
     plane.position.copy(planeStart); plane.rotation.set(0,0,0);
     document.body.classList.remove('near-plane'); document.body.classList.add('flying');
     $('planeAction').textContent='활주로에 착륙하고 내리기';
     $('baseHint').textContent='W 가속 · S 감속 · A/D 방향 · Space 상승 · Shift 하강';
-    if(isTouch) $('baseHint').textContent='화면 버튼으로 가속·방향·상승·하강 · 오른쪽 드래그로 시점';
+    if(isTouch) $('baseHint').textContent='화면 버튼 가속·상승·하강 · 왼쪽 드래그 선회 · 오른쪽 드래그 시점 · 빛나는 고리 통과!';
+    else $('baseHint').textContent='W/S 가속·감속 · A/D 선회 · Space/Shift 상승·하강 · 빛나는 고리 10개 통과!';
   }
   function exitPlane(){
     if(!flying) return;
@@ -1238,12 +1281,12 @@
     planePitch+=(targetPitch-planePitch)*Math.min(1,dt*2.6);
     const liftFactor=clamp((planeSpeed-14)/24,0,1);
     const verticalSpeed=Math.sin(planePitch)*planeSpeed*.72*liftFactor;
-    planeAltitude=clamp(planeAltitude+verticalSpeed*dt,0,110);
+    planeAltitude=clamp(planeAltitude+verticalSpeed*dt,0,180);
     if(planeAltitude===0&&verticalSpeed<0) planePitch=Math.max(0,planePitch);
 
     const distance=planeSpeed*dt;
-    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-850,850);
-    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-850,850);
+    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-1450,1450);
+    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-1450,1450);
     plane.position.y=.65+planeAltitude;
 
     // 기지 건물과 충돌하면 비행 실패 후 활주로에서 재시작
@@ -1252,6 +1295,8 @@
       const insideZ=Math.abs(plane.position.z-b.z)<b.d/2+4;
       if(insideX&&insideZ&&plane.position.y<b.h+1){planeCrash();updatePlaneCrash(dt);return;}
     }
+
+    updateFlightCourse(dt);
 
     // 기체 피치와 롤을 실제 모델에 반영
     plane.rotation.set(-planePitch,planeYaw,planeRoll);
@@ -1267,7 +1312,7 @@
 
     const heading=((Math.round((planeYaw*180/Math.PI)%360)+360)%360).toString().padStart(3,'0');
     const phase=planeAltitude<1?(planeSpeed>20?'이륙 활주':'지상 활주'):(verticalSpeed>1?'상승 중':verticalSpeed< -1?'하강 중':'순항 중');
-    $('planeHud').textContent=phase+'  ·  '+Math.round(planeSpeed*8)+' km/h  ·  고도 '+Math.round(planeAltitude*10)+' m  ·  방향 '+heading+'°';
+    $('planeHud').textContent=phase+'  ·  '+Math.round(planeSpeed*8)+' km/h  ·  고도 '+Math.round(planeAltitude*10)+' m  ·  방향 '+heading+'°  ·  코스 '+planeGateIndex+'/'+flightGates.length;
     if(plane.position.x===-850||plane.position.x===850||plane.position.z===-850||plane.position.z===850) planeSpeed*=.96;
   }
 
