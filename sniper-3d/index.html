@@ -296,8 +296,8 @@
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9fb8d6);
-  scene.fog = new THREE.Fog(0x9fb8d6, 70, 260);
-  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 2200);
+  scene.fog = new THREE.Fog(0x9fb8d6, 350, 2100);
+  const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 3600);
   scene.add(camera); // 카메라 부착형 1인칭 무기도 렌더링
   scene.add(new THREE.HemisphereLight(0xdfeeff, 0x3b4a2a, 0.9));
   const sun = new THREE.DirectionalLight(0xffffff, 0.8);
@@ -341,6 +341,52 @@
   function buildBaseWorld() {
     // 바닥과 높이를 분리한 고대비 활주로. 모든 표식은 포장면보다 위에 배치한다.
     baseBox(0,-.12,0,3000,.2,3000,0x59635b);
+    // 자연스러운 지형 텍스처: 잔디·흙·자갈 색을 섞은 반복 패턴
+    const terrainCanvas=document.createElement('canvas');
+    terrainCanvas.width=terrainCanvas.height=512;
+    const tc=terrainCanvas.getContext('2d');
+    tc.fillStyle='#65765a';tc.fillRect(0,0,512,512);
+    for(let n=0;n<5200;n++){
+      const x=Math.random()*512,y=Math.random()*512,r=1+Math.random()*8;
+      tc.fillStyle=['rgba(42,73,43,.12)','rgba(139,126,83,.16)','rgba(190,177,128,.08)','rgba(25,54,37,.12)'][n%4];
+      tc.beginPath();tc.ellipse(x,y,r,r*(.35+Math.random()*.8),Math.random()*3,0,Math.PI*2);tc.fill();
+    }
+    const terrainTex=new THREE.CanvasTexture(terrainCanvas);
+    terrainTex.wrapS=terrainTex.wrapT=THREE.RepeatWrapping;terrainTex.repeat.set(22,22);
+    const terrain=new THREE.Mesh(new THREE.PlaneGeometry(3000,3000),new THREE.MeshLambertMaterial({map:terrainTex}));
+    terrain.rotation.x=-Math.PI/2;terrain.position.y=.085;baseGroup.add(terrain);
+    // 활주로와 연결되는 포장 유도로·도로망
+    baseBox(-8,.09,-5,22,.07,48,0x424a47);
+    baseBox(-8,.09,42,22,.07,38,0x424a47);
+    baseBox(35,.09,-22,42,.07,10,0x424a47);
+    baseBox(96,.09,-22,42,.07,10,0x424a47);
+    baseBox(0,.09,115,12,.07,150,0x414944);
+    baseBox(0,.09,188,80,.07,10,0x414944);
+    // 넓은 초지에 흩어진 나무 군락과 바위
+    for(let n=0;n<155;n++){
+      const a=Math.random()*Math.PI*2,rad=150+Math.random()*760;
+      const x=Math.cos(a)*rad,z=Math.sin(a)*rad;
+      if(Math.abs(x)<145&&Math.abs(z)<150) continue;
+      const h=4+Math.random()*7,r=1.8+Math.random()*2.8;
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.35,.55,h*.42,6),baseMat(0x514334));
+      trunk.position.set(x,h*.21,z);baseGroup.add(trunk);
+      const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(r,1),baseMat([0x38563b,0x496847,0x536d48][n%3]));
+      crown.position.set(x,h*.58,z);crown.scale.y=1.15;baseGroup.add(crown);
+    }
+    // 낮은 언덕과 자연스러운 능선
+    for(let n=0;n<58;n++){
+      const a=n/58*Math.PI*2+(Math.random()-.5)*.12;
+      const rad=930+Math.random()*300;
+      const h=24+Math.random()*55,w=55+Math.random()*95;
+      const hill=new THREE.Mesh(new THREE.IcosahedronGeometry(1,1),baseMat(n%3===0?0x65745b:0x586b55));
+      hill.position.set(Math.cos(a)*rad,h*.28,Math.sin(a)*rad);
+      hill.scale.set(w,h,w*1.35);baseGroup.add(hill);
+    }
+    // 먼 곳의 작은 저수지와 물길
+    for(const [x,z,rx,rz] of [[-520,360,95,58],[610,-420,125,72],[360,680,72,115]]){
+      const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshPhongMaterial({color:0x527f91,transparent:true,opacity:.88,shininess:75}));
+      lake.rotation.x=-Math.PI/2;lake.position.set(x,.11,z);lake.scale.set(rx,rz,1);baseGroup.add(lake);
+    }
     baseBox(0,.12,-22,64,.36,116,0x252c2b);
     // 가장자리의 굵은 흰색 선
     baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
