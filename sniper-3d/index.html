@@ -1151,18 +1151,18 @@
     $('baseHint').textContent=isTouch?'왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경':'WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
   }
   function updatePlaneFlight(dt){
-    const throttle=(keys.KeyW?1:0)-(keys.KeyS?1:0);
-    planeSpeed=clamp(planeSpeed+throttle*10*dt,0,32);
-    const turn=(keys.KeyD?1:0)-(keys.KeyA?1:0);
-    planeYaw-=turn*1.05*dt;
-    if(isTouch){planeYaw-=joyX*1.1*dt;planeSpeed=clamp(planeSpeed+(-joyY)*12*dt,0,32);}
+    const throttle=((keys.KeyW||keys.PlaneForward)?1:0)-((keys.KeyS||keys.PlaneBack)?1:0);
+    planeSpeed=clamp(planeSpeed+throttle*18*dt,0,70);
+    const turn=((keys.KeyD||keys.PlaneRight)?1:0)-((keys.KeyA||keys.PlaneLeft)?1:0);
+    planeYaw-=turn*1.45*dt;
+    if(isTouch){planeYaw-=joyX*.9*dt;planeSpeed=clamp(planeSpeed+(-joyY)*10*dt,0,70);}
     const climb=(keys.Space||keys.PlaneUp?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.PlaneDown?1:0);
     planePitch=clamp(planePitch+climb*1.1*dt,-.45,.55);
     planeAltitude=clamp(planeAltitude+planePitch*planeSpeed*.55*dt,0,90);
     if(planeAltitude===0&&planePitch<0)planePitch=0;
     const distance=planeSpeed*dt;
-    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-115,115);
-    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-125,105);
+    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-180,180);
+    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-190,170);
     plane.position.y=.65+planeAltitude;
     plane.rotation.set(planePitch,planeYaw,-turn*.22);
     const back=V(Math.sin(planeYaw)*10,4+planeAltitude*.12,Math.cos(planeYaw)*10);
