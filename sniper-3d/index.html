@@ -109,7 +109,7 @@
   #planeControls {display:none;position:fixed;right:10px;bottom:82px;z-index:14;gap:7px;flex-direction:column;align-items:stretch;}
   #planeControls button {padding:12px 13px;min-width:92px;background:#263b35;color:#fff0bf;border:1px solid #d8c27e;font-weight:900;touch-action:none;user-select:none;}\n  #planeControls .planePad {display:flex;gap:6px;}\n  #planeControls .planePad button {flex:1;min-width:0;padding:12px 8px;}
   body.base-mode.flying #planeControls {display:flex;}
-  #planeHud {display:none;position:fixed;top:55px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;background:#15251dcc;color:#fff0bf;border:1px solid #b9b17f;font:800 12px ui-monospace,monospace;white-space:nowrap;pointer-events:none;}
+  #planeHud {display:none;position:fixed;top:55px;left:50%;transform:translateX(-50%);z-index:12;padding:9px 12px;max-width:94vw;box-sizing:border-box;background:#15251de8;color:#fff0bf;border:1px solid #b9b17f;font:800 11px ui-monospace,monospace;white-space:normal;text-align:center;line-height:1.5;pointer-events:none;}
   body.base-mode.flying #planeHud {display:block;}
 
   #baseHint { display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:12;padding:9px 13px;background:rgba(12,22,19,.78);border:1px solid #87957e;color:#f0e8c9;font:700 12px ui-monospace,monospace;white-space:nowrap;pointer-events:none; }
@@ -1206,33 +1206,55 @@
   function updatePlaneFlight(dt){
     updatePlaneCrash(dt);
     if(planeCrashTimer>0) return;
+
+    // 부드러운 엔진 가속과 공기 저항
     const throttle=((keys.KeyW||keys.PlaneForward)?1:0)-((keys.KeyS||keys.PlaneBack)?1:0);
-    planeSpeed=clamp(planeSpeed+throttle*18*dt,0,70);
-    const turn=((keys.KeyD||keys.PlaneRight)?1:0)-((keys.KeyA||keys.PlaneLeft)?1:0);
-    planeYaw-=turn*1.45*dt;
-    if(isTouch){planeYaw-=joyX*.9*dt;planeSpeed=clamp(planeSpeed+(-joyY)*10*dt,0,70);}
+    planeSpeed=clamp(planeSpeed+throttle*22*dt-planeSpeed*.075*dt,0,100);
+
+    // 선회할 때 기체가 먼저 기울고, 속도에 맞춰 방향이 부드럽게 바뀐다
+    const turnInput=(keys.KeyD?1:0)-(keys.KeyA?1:0);
+    const touchTurn=isTouch?joyX:0;
+    const turn=clamp(turnInput+touchTurn,-1,1);
+    planeRoll+=( -turn*.72-planeRoll)*Math.min(1,dt*3.8);
+    planeYaw-=turn*(.25+planeSpeed*.018)*dt;
+
+    // 상승/하강은 기수 각도로 조절하며, 충분한 속도가 있어야 실제 상승한다
     const climb=(keys.Space||keys.PlaneUp?1:0)-(keys.ShiftLeft||keys.ShiftRight||keys.PlaneDown?1:0);
-    planePitch=clamp(planePitch+climb*1.1*dt,-.45,.55);
-    planeAltitude=clamp(planeAltitude+planePitch*planeSpeed*.55*dt,0,90);
-    if(planeAltitude===0&&planePitch<0)planePitch=0;
+    const targetPitch=climb>0?.24:climb<0?-.20:0;
+    planePitch+=(targetPitch-planePitch)*Math.min(1,dt*2.6);
+    const liftFactor=clamp((planeSpeed-14)/24,0,1);
+    const verticalSpeed=Math.sin(planePitch)*planeSpeed*.72*liftFactor;
+    planeAltitude=clamp(planeAltitude+verticalSpeed*dt,0,110);
+    if(planeAltitude===0&&verticalSpeed<0) planePitch=Math.max(0,planePitch);
+
     const distance=planeSpeed*dt;
     plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-180,180);
     plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-190,170);
     plane.position.y=.65+planeAltitude;
+
+    // 기지 건물과 충돌하면 비행 실패 후 활주로에서 재시작
     for(const b of planeBuildingBounds){
       const insideX=Math.abs(plane.position.x-b.x)<b.w/2+1.4;
       const insideZ=Math.abs(plane.position.z-b.z)<b.d/2+4;
-      const lowEnough=plane.position.y<b.h+1;
-      if(insideX&&insideZ&&lowEnough){planeCrash();updatePlaneCrash(dt);return;}
+      if(insideX&&insideZ&&plane.position.y<b.h+1){planeCrash();updatePlaneCrash(dt);return;}
     }
-    plane.rotation.set(planePitch,planeYaw,-turn*.22);
-    const back=V(Math.sin(planeYaw)*10,4+planeAltitude*.12,Math.cos(planeYaw)*10);
-    camera.position.set(plane.position.x+back.x,plane.position.y+back.y,plane.position.z+back.z);
-    const look=plane.position.clone().add(V(-Math.sin(planeYaw)*12,planePitch*10,-Math.cos(planeYaw)*12));
+
+    // 기체 피치와 롤을 실제 모델에 반영
+    plane.rotation.set(-planePitch,planeYaw,planeRoll);
+
+    // 추적 카메라를 부드럽게 따라오게 하고 고도에 따라 거리 조절
+    const camDistance=11+planeSpeed*.025;
+    const back=V(Math.sin(planeYaw)*camDistance,4.2+planeAltitude*.10,Math.cos(planeYaw)*camDistance);
+    const desiredCamera=V(plane.position.x+back.x,plane.position.y+back.y,plane.position.z+back.z);
+    camera.position.lerp(desiredCamera,Math.min(1,dt*4.5));
+    const look=plane.position.clone().add(V(-Math.sin(planeYaw)*15,planePitch*12,-Math.cos(planeYaw)*15));
     camera.lookAt(look);
-    camera.fov=75;camera.updateProjectionMatrix();
-    $('planeHud').textContent='비행 중 · 속도 '+Math.round(planeSpeed*8)+' km/h · 고도 '+Math.round(planeAltitude*10)+' m';
-    if(plane.position.x===-180||plane.position.x===180||plane.position.z===-190||plane.position.z===170){planeSpeed*=.96;}
+    camera.fov=clamp(72+planeSpeed*.16,72,88);camera.updateProjectionMatrix();
+
+    const heading=((Math.round((planeYaw*180/Math.PI)%360)+360)%360).toString().padStart(3,'0');
+    const phase=planeAltitude<1?(planeSpeed>20?'이륙 활주':'지상 활주'):(verticalSpeed>1?'상승 중':verticalSpeed< -1?'하강 중':'순항 중');
+    $('planeHud').textContent=phase+'  ·  '+Math.round(planeSpeed*8)+' km/h  ·  고도 '+Math.round(planeAltitude*10)+' m  ·  방향 '+heading+'°';
+    if(plane.position.x===-180||plane.position.x===180||plane.position.z===-190||plane.position.z===170) planeSpeed*=.96;
   }
 
   // ---------- 메뉴 ----------
