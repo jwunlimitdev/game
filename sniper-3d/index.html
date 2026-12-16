@@ -340,7 +340,7 @@
   }
   function buildBaseWorld() {
     // 바닥과 높이를 분리한 고대비 활주로. 모든 표식은 포장면보다 위에 배치한다.
-    baseBox(0,-.12,0,150,.2,150,0x59635b);
+    baseBox(0,-.12,0,320,.2,320,0x59635b);
     baseBox(0,.12,-22,64,.36,116,0x252c2b);
     // 가장자리의 굵은 흰색 선
     baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
@@ -397,6 +397,22 @@
       runwayMark(x,-75,4.2,1.4,0xffffff);
     }
     for(const x of [-18,-12,-6,0,6,12,18]) runwayMark(x,-78,3.2,5.5,0xffffff);
+    // 두 번째 평행 활주로: 동쪽 구역에 별도 포장면과 표시 추가
+    baseBox(96,.12,-22,30,.36,108,0x303735);
+    const runwayTwo = new THREE.Mesh(new THREE.PlaneGeometry(30,108),new THREE.MeshBasicMaterial({color:0x303735,side:THREE.DoubleSide}));
+    runwayTwo.rotation.x=-Math.PI/2; runwayTwo.position.set(96,.205,-22); runwayTwo.renderOrder=5; baseGroup.add(runwayTwo);
+    function runwayTwoMark(x,z,w,d,color){
+      const mark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+      mark.rotation.x=-Math.PI/2; mark.position.set(x,.213,z); mark.renderOrder=6; baseGroup.add(mark);
+    }
+    runwayTwoMark(82,-22,.9,104,0xf4f0d8); runwayTwoMark(110,-22,.9,104,0xf4f0d8);
+    for(let z=-70;z<=26;z+=12) runwayTwoMark(96,z,1.35,6,0xfff2b5);
+    for(let x=86;x<=106;x+=5) runwayTwoMark(x,29,2.5,1.2,0xffffff);
+    for(let z=-76;z<=32;z+=8) for(const x of [80,112]){
+      const light=new THREE.Mesh(new THREE.BoxGeometry(.85,.3,.85),baseMat(0xffdf72));
+      light.position.set(x,.65,z); baseGroup.add(light);
+    }
+
     // 활주로와 격납고를 잇는 유도로 및 계류장
     baseBox(-8,.02,-5,18,.06,24,0x454d48);
     baseBox(-8,.075,-5,.45,.025,22,0xd2cda9);
@@ -435,6 +451,43 @@
   baseGroup.visible = false;
   let flying = false, planeSpeed = 0, planeAltitude = 0, planeYaw = 0, planePitch = 0, planeRoll = 0;
   const planeStart = V(0,.65,-48);
+  let planeCrashTimer=0, planeCrashGroup=null;
+  const planeBuildingBounds=[
+    {x:-35,z:-28,w:30,d:23,h:13},
+    {x:39,z:-27,w:5,d:5,h:24},
+    {x:25,z:34,w:22,d:15,h:7},
+    {x:-48,z:32,w:9,d:9,h:5},
+    {x:49,z:20,w:1.2,d:1.2,h:15}
+  ];
+  function planeCrash(){
+    if(planeCrashTimer>0) return;
+    planeCrashTimer=1.25; planeSpeed=0; plane.visible=false;
+    const g=new THREE.Group(); g.position.copy(plane.position); baseGroup.add(g); planeCrashGroup=g;
+    const flash=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,10),new THREE.MeshBasicMaterial({color:0xffb13b,transparent:true,opacity:.9}));
+    g.add(flash);
+    for(let n=0;n<14;n++){
+      const p=new THREE.Mesh(new THREE.BoxGeometry(.35,.35,.35),new THREE.MeshBasicMaterial({color:n%2?0xff6a24:0xffdc66}));
+      p.userData.velocity=V((Math.random()-.5)*12,Math.random()*10+2,(Math.random()-.5)*12);
+      g.add(p);
+    }
+    toast('건물과 충돌! 비행기가 폭발했어요. 잠시 후 활주로에서 재시작합니다.');
+  }
+  function updatePlaneCrash(dt){
+    if(planeCrashTimer<=0) return;
+    planeCrashTimer-=dt;
+    if(planeCrashGroup){
+      planeCrashGroup.children.forEach((p,i)=>{
+        if(i===0){p.scale.multiplyScalar(1+dt*2);p.material.opacity=Math.max(0,p.material.opacity-dt*.9);}
+        else {p.position.addScaledVector(p.userData.velocity,dt);p.userData.velocity.y-=12*dt;p.scale.multiplyScalar(Math.max(.01,1-dt*.8));}
+      });
+    }
+    if(planeCrashTimer<=0){
+      if(planeCrashGroup){baseGroup.remove(planeCrashGroup);planeCrashGroup=null;}
+      plane.position.copy(planeStart);plane.rotation.set(0,0,0);plane.visible=true;
+      planeAltitude=0;planePitch=0;planeYaw=0;planeSpeed=0;
+    }
+  }
+
   // ---------- 매 작전 환경 변화 ----------
   const BIOMES = [
     {name:'초록 협곡', sky:0x9fb8d6, fog:0x9fb8d6, ground:0x52703a, light:0.85},
@@ -1151,6 +1204,8 @@
     $('baseHint').textContent=isTouch?'왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경':'WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
   }
   function updatePlaneFlight(dt){
+    updatePlaneCrash(dt);
+    if(planeCrashTimer>0) return;
     const throttle=((keys.KeyW||keys.PlaneForward)?1:0)-((keys.KeyS||keys.PlaneBack)?1:0);
     planeSpeed=clamp(planeSpeed+throttle*18*dt,0,70);
     const turn=((keys.KeyD||keys.PlaneRight)?1:0)-((keys.KeyA||keys.PlaneLeft)?1:0);
@@ -1164,6 +1219,12 @@
     plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-180,180);
     plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-190,170);
     plane.position.y=.65+planeAltitude;
+    for(const b of planeBuildingBounds){
+      const insideX=Math.abs(plane.position.x-b.x)<b.w/2+1.4;
+      const insideZ=Math.abs(plane.position.z-b.z)<b.d/2+4;
+      const lowEnough=plane.position.y<b.h+1;
+      if(insideX&&insideZ&&lowEnough){planeCrash();updatePlaneCrash(dt);return;}
+    }
     plane.rotation.set(planePitch,planeYaw,-turn*.22);
     const back=V(Math.sin(planeYaw)*10,4+planeAltitude*.12,Math.cos(planeYaw)*10);
     camera.position.set(plane.position.x+back.x,plane.position.y+back.y,plane.position.z+back.z);
@@ -1428,7 +1489,7 @@
   $('baseReturn').addEventListener('click', leaveBaseExplore);
   $('planeAction').addEventListener('click',()=>{
     if(flying){
-      if(planeAltitude<3 && Math.abs(plane.position.x)<13 && plane.position.z>-76 && plane.position.z<-9) exitPlane();
+      if(planeAltitude<3 && plane.position.z>-76 && plane.position.z<-9 && (Math.abs(plane.position.x)<16 || Math.abs(plane.position.x-96)<10)) exitPlane();
       else toast('활주로 위에서 고도를 낮추면 착륙할 수 있어요!');
     } else if(document.body.classList.contains('near-plane')) boardPlane();
   });
