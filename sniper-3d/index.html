@@ -339,22 +339,31 @@
     m.position.set(x,y+h/2,z); baseGroup.add(m); return m;
   }
   function buildBaseWorld() {
+    // 바닥과 높이를 분리한 고대비 활주로. 모든 표식은 포장면보다 위에 배치한다.
     baseBox(0,-.12,0,150,.2,150,0x59635b);
-    // 넓고 눈에 띄는 활주로: 기지 중앙에서 전투기 시작 위치까지 연결
-    baseBox(0,.16,-22,48,.24,116,0x454d49);
-    // 활주로 양쪽 가장자리와 중앙 유도선
-    baseBox(-22.8,.30,-22,.9,.08,112,0xffffff);
-    baseBox(22.8,.30,-22,.9,.08,112,0xffffff);
-    for(let z=-76;z<=32;z+=10) baseBox(0,.30,z,1.25,.08,6.5,0xfff3c4);
-    // 양 끝의 넓은 착륙 구역 표시
-    for(let x=-17;x<=17;x+=4){
-      baseBox(x,.30,-82,2.2,.08,7,0xffffff);
-      baseBox(x,.30,38,2.2,.08,7,0xffffff);
+    baseBox(0,.12,-22,64,.36,116,0x252c2b);
+    // 가장자리의 굵은 흰색 선
+    baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
+    baseBox(30.5,.50,-22,1.1,.08,112,0xf4f0d8);
+    // 중앙 점선과 양쪽 보조 유도선
+    for(let z=-76;z<=32;z+=10) {
+      baseBox(0,.50,z,1.5,.08,6.5,0xfff2b5);
+      baseBox(-26,.50,z,0.35,.08,3.5,0xd7d9c9);
+      baseBox(26,.50,z,0.35,.08,3.5,0xd7d9c9);
     }
-    // 활주로 양옆 유도등
-    for(let z=-82;z<=38;z+=8) for(const x of [-22,22]){
-      const light=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),baseMat(0xf5e6a4));
-      light.position.set(x,.43,z);baseGroup.add(light);
+    // 시작 지점 바로 앞의 굵은 활주로 진입선
+    for(let x=-24;x<=24;x+=8) {
+      baseBox(x,.50,31,4.2,.08,1.4,0xffffff);
+      baseBox(x,.50,-75,4.2,.08,1.4,0xffffff);
+    }
+    // 활주로 양옆의 높은 노란 유도등
+    for(let z=-82;z<=38;z+=8) for(const x of [-32,32]) {
+      const light=new THREE.Mesh(new THREE.BoxGeometry(1.05,.32,1.05),baseMat(0xffdf72));
+      light.position.set(x,.70,z);baseGroup.add(light);
+    }
+    // 활주로 번호 표식처럼 보이는 큰 흰색 블록 표시
+    for(const x of [-18,-12,-6,0,6,12,18]) {
+      baseBox(x,.50,-78,3.2,.08,5.5,0xffffff);
     }
     // 활주로와 격납고를 잇는 유도로 및 계류장
     baseBox(-8,.02,-5,18,.06,24,0x454d48);
@@ -372,7 +381,7 @@
     baseBox(25,0,26.3,12,5,.35,0x293d38);
     baseBox(-48,0,32,9,5,9,0x65766a);
     for(let x=-68;x<=68;x+=8){baseBox(x,0,-70,.35,3,.35,0x303c35);baseBox(x,2.8,-70,.7,.25,.7,0xb2a77c);}
-    for(let z=-70;z<=70;z+=8){baseBox(-70,0,z,.35,3,.35,0x303c35);baseBox(70,0,z,.35,3,.35,0x303c35);}
+    for(let z=-70;z<=70;z+=8){baseBox(-70,0,z,.35,3,.35,0x303c35);baseBox(70,0,z,.35,3,.35,0xb2a77c);}
     for(const x of [-13,13]) for(const z of [-57,-35,-13,9,31,53]) {
       baseBox(x,.1,z,.35,5,.35,0x343f39);
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.5,.25,1.5),baseMat(0xf0d99a));lamp.position.set(x,5.2,z);baseGroup.add(lamp);
@@ -817,10 +826,10 @@
     obstacleMeshes.forEach(m => m.visible = false);
     baseGroup.visible = true;
     ground.material.color.setHex(0x59635b);
-    P.g.position.set(0,0,30); P.g.visible = false;
+    P.g.position.set(0,0,48); P.g.visible = false;
     flying=false; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; plane.position.copy(planeStart); plane.rotation.set(0,0,0);
     document.body.classList.remove('flying','near-plane'); $('planeAction').textContent='✈ 전투기 탑승';
-    yaw = 0; pitch = -0.28; ads = false;
+    yaw = 0; pitch = -0.12; ads = false;
     joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
     camera.fov = 70; camera.updateProjectionMatrix();
     if(isTouch) $('baseHint').textContent='왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경';
