@@ -365,6 +365,38 @@
     for(const x of [-18,-12,-6,0,6,12,18]) {
       baseBox(x,.50,-78,3.2,.08,5.5,0xffffff);
     }
+    // 화면에서 확실히 보이도록 조명 영향을 받지 않는 평면 활주로를 최상단에 추가
+    const runwayTop = new THREE.Mesh(
+      new THREE.PlaneGeometry(64,116),
+      new THREE.MeshBasicMaterial({color:0x252c2b, side:THREE.DoubleSide})
+    );
+    runwayTop.rotation.x = -Math.PI/2;
+    runwayTop.position.set(0,.205,-22);
+    runwayTop.renderOrder = 5;
+    baseGroup.add(runwayTop);
+    // BasicMaterial 표식은 그림자·조명과 관계없이 항상 선명하게 표시
+    function runwayMark(x,z,w,d,color) {
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(w,d),
+        new THREE.MeshBasicMaterial({color, side:THREE.DoubleSide})
+      );
+      mark.rotation.x = -Math.PI/2;
+      mark.position.set(x,.212,z);
+      mark.renderOrder = 6;
+      baseGroup.add(mark);
+    }
+    runwayMark(-30,-22,1.1,112,0xf4f0d8);
+    runwayMark(30,-22,1.1,112,0xf4f0d8);
+    for(let z=-76;z<=32;z+=10) {
+      runwayMark(0,z,1.6,6.5,0xfff2b5);
+      runwayMark(-26,z,.35,3.5,0xd7d9c9);
+      runwayMark(26,z,.35,3.5,0xd7d9c9);
+    }
+    for(let x=-24;x<=24;x+=8) {
+      runwayMark(x,31,4.2,1.4,0xffffff);
+      runwayMark(x,-75,4.2,1.4,0xffffff);
+    }
+    for(const x of [-18,-12,-6,0,6,12,18]) runwayMark(x,-78,3.2,5.5,0xffffff);
     // 활주로와 격납고를 잇는 유도로 및 계류장
     baseBox(-8,.02,-5,18,.06,24,0x454d48);
     baseBox(-8,.075,-5,.45,.025,22,0xd2cda9);
