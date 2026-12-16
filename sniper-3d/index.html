@@ -103,10 +103,10 @@
 
   #baseReturn { display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;padding:13px 22px;border:2px solid #d8c27e;background:#263b35;color:#f4e7bd;font:900 14px ui-monospace,monospace;box-shadow:3px 3px 0 #111; }
   body.base-mode #baseReturn { display:block; }
-  #planeAction {display:none;position:fixed;left:50%;bottom:82px;transform:translateX(-50%);z-index:13;padding:13px 20px;border:2px solid #e2c875;background:#263b35;color:#fff0bf;font-weight:900;font-size:14px;white-space:nowrap;}
+  #planeAction {display:none;position:fixed;left:10px;bottom:82px;transform:none;z-index:13;padding:13px 12px;max-width:46vw;white-space:normal;line-height:1.25;border:2px solid #e2c875;background:#263b35;color:#fff0bf;font-weight:900;font-size:13px;}
   body.base-mode.near-plane #planeAction {display:block;}
   body.base-mode.flying #planeAction {display:block;bottom:82px;}
-  #planeControls {display:none;position:fixed;right:10px;bottom:82px;z-index:13;gap:7px;flex-direction:column;align-items:stretch;}
+  #planeControls {display:none;position:fixed;right:10px;bottom:82px;z-index:14;gap:7px;flex-direction:column;align-items:stretch;}
   #planeControls button {padding:12px 13px;min-width:92px;background:#263b35;color:#fff0bf;border:1px solid #d8c27e;font-weight:900;touch-action:none;user-select:none;}\n  #planeControls .planePad {display:flex;gap:6px;}\n  #planeControls .planePad button {flex:1;min-width:0;padding:12px 8px;}
   body.base-mode.flying #planeControls {display:flex;}
   #planeHud {display:none;position:fixed;top:55px;left:50%;transform:translateX(-50%);z-index:12;padding:8px 12px;background:#15251dcc;color:#fff0bf;border:1px solid #b9b17f;font:800 12px ui-monospace,monospace;white-space:nowrap;pointer-events:none;}
