@@ -340,8 +340,25 @@
   }
   function buildBaseWorld() {
     baseBox(0,-.12,0,150,.2,150,0x59635b);
-    baseBox(0,.015,-43,22,.04,62,0x343d3b);
-    for(let z=-70;z<-12;z+=10) baseBox(0,.05,z,.55,.025,4,0xd8d1a5);
+    // 넓고 눈에 띄는 활주로: 기지 중앙에서 전투기 시작 위치까지 연결
+    baseBox(0,.015,-30,36,.08,100,0x303633);
+    // 활주로 양쪽 가장자리와 중앙 유도선
+    baseBox(-16.8,.07,-30,.42,.025,96,0xe0dfc8);
+    baseBox(16.8,.07,-30,.42,.025,96,0xe0dfc8);
+    for(let z=-73;z<=13;z+=12) baseBox(0,.075,z,.65,.025,5,0xe5dfb9);
+    // 양 끝의 넓은 착륙 구역 표시
+    for(let x=-14;x<=14;x+=4){
+      baseBox(x,.075,-76,1.5,.025,5,0xe5dfb9);
+      baseBox(x,.075,16,1.5,.025,5,0xe5dfb9);
+    }
+    // 활주로 양옆 유도등
+    for(let z=-76;z<=16;z+=8) for(const x of [-19,19]){
+      const light=new THREE.Mesh(new THREE.BoxGeometry(.8,.22,.8),baseMat(0xf5e6a4));
+      light.position.set(x,.2,z);baseGroup.add(light);
+    }
+    // 활주로와 격납고를 잇는 유도로 및 계류장
+    baseBox(-8,.02,-5,18,.06,24,0x454d48);
+    baseBox(-8,.075,-5,.45,.025,22,0xd2cda9);
     baseBox(-35,0,-28,30,13,23,0x66756b);
     baseBox(-35,0,-16,18,9,.5,0x283b38);
     for(let x=-42;x<=-28;x+=4) baseBox(x,0,-15.65,.18,8,.18,0x9ba895);
