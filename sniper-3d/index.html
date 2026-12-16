@@ -340,7 +340,7 @@
   }
   function buildBaseWorld() {
     // 바닥과 높이를 분리한 고대비 활주로. 모든 표식은 포장면보다 위에 배치한다.
-    baseBox(0,-.12,0,320,.2,320,0x59635b);
+    baseBox(0,-.12,0,1800,.2,1800,0x59635b);
     baseBox(0,.12,-22,64,.36,116,0x252c2b);
     // 가장자리의 굵은 흰색 선
     baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
@@ -413,6 +413,20 @@
       light.position.set(x,.65,z); baseGroup.add(light);
     }
 
+    // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
+    for(let n=0;n<32;n++){
+      const a=n/32*Math.PI*2;
+      const radius=690+(n%4)*28;
+      const x=Math.cos(a)*radius, z=Math.sin(a)*radius;
+      const h=35+(n%5)*13, w=70+(n%3)*35;
+      const hill=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),baseMat(n%2?0x53665a:0x647365));
+      hill.position.set(x,h/2-1,z); baseGroup.add(hill);
+    }
+    // 멀리서도 위치를 파악할 수 있는 관측 타워와 격납고형 표지 건물
+    for(const [x,z,c] of [[-420,-360,0x65766a],[410,-430,0x65766a],[450,390,0x65766a],[-460,420,0x65766a]]){
+      baseBox(x,0,z,24,18,24,c);
+      baseBox(x,18,z,30,2,30,0x344b45);
+    }
     // 활주로와 격납고를 잇는 유도로 및 계류장
     baseBox(-8,.02,-5,18,.06,24,0x454d48);
     baseBox(-8,.075,-5,.45,.025,22,0xd2cda9);
@@ -1228,8 +1242,8 @@
     if(planeAltitude===0&&verticalSpeed<0) planePitch=Math.max(0,planePitch);
 
     const distance=planeSpeed*dt;
-    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-180,180);
-    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-190,170);
+    plane.position.x=clamp(plane.position.x-Math.sin(planeYaw)*distance,-850,850);
+    plane.position.z=clamp(plane.position.z-Math.cos(planeYaw)*distance,-850,850);
     plane.position.y=.65+planeAltitude;
 
     // 기지 건물과 충돌하면 비행 실패 후 활주로에서 재시작
@@ -1254,7 +1268,7 @@
     const heading=((Math.round((planeYaw*180/Math.PI)%360)+360)%360).toString().padStart(3,'0');
     const phase=planeAltitude<1?(planeSpeed>20?'이륙 활주':'지상 활주'):(verticalSpeed>1?'상승 중':verticalSpeed< -1?'하강 중':'순항 중');
     $('planeHud').textContent=phase+'  ·  '+Math.round(planeSpeed*8)+' km/h  ·  고도 '+Math.round(planeAltitude*10)+' m  ·  방향 '+heading+'°';
-    if(plane.position.x===-180||plane.position.x===180||plane.position.z===-190||plane.position.z===170) planeSpeed*=.96;
+    if(plane.position.x===-850||plane.position.x===850||plane.position.z===-850||plane.position.z===850) planeSpeed*=.96;
   }
 
   // ---------- 메뉴 ----------
