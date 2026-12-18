@@ -334,6 +334,55 @@
   const baseGroup = new THREE.Group();
   scene.add(baseGroup);
   const baseMat = c => new THREE.MeshLambertMaterial({color:c});
+  const remoteAirports = [
+    {name:'한빛 국제공항',x:-1100,z:-950},{name:'동해 국제공항',x:-550,z:-950},
+    {name:'미래 국제공항',x:0,z:-950},{name:'서해 국제공항',x:550,z:-950},
+    {name:'청명 국제공항',x:1100,z:-950},{name:'남부 국제공항',x:-1100,z:850},
+    {name:'별빛 국제공항',x:-550,z:850},{name:'푸른숲 공항',x:0,z:850},
+    {name:'하늘 국제공항',x:550,z:850},{name:'백두 국제공항',x:1100,z:850}
+  ];
+  function airportSign(name,x,z){
+    const c=document.createElement('canvas');c.width=512;c.height=96;
+    const g=c.getContext('2d');g.fillStyle='#14251f';g.fillRect(0,0,512,96);
+    g.strokeStyle='#e5d18b';g.lineWidth=7;g.strokeRect(4,4,504,88);
+    g.fillStyle='#fff1bd';g.font='bold 38px sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(name,256,48);
+    const tex=new THREE.CanvasTexture(c);
+    const sign=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+    sign.position.set(x,25,z);sign.scale.set(76,14,1);baseGroup.add(sign);
+  }
+  function buildRemoteAirports(){
+    remoteAirports.forEach((a,i)=>{
+      const x=a.x,z=a.z;
+      // 본 공항과 충분히 떨어진 독립 활주로 및 계류장
+      const surface=new THREE.Mesh(new THREE.PlaneGeometry(44,540),new THREE.MeshBasicMaterial({color:0x303735,side:THREE.DoubleSide}));
+      surface.rotation.x=-Math.PI/2;surface.position.set(x,.205,z);surface.renderOrder=5;baseGroup.add(surface);
+      const mark=(mx,mz,w,d,color)=>{
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
+        m.rotation.x=-Math.PI/2;m.position.set(mx,.214,mz);m.renderOrder=6;baseGroup.add(m);
+      };
+      mark(x-20,z,1,530,0xf4f0d8);mark(x+20,z,1,530,0xf4f0d8);
+      for(let dz=-225;dz<=225;dz+=18)mark(x,z+dz,1.4,8,0xfff2b5);
+      for(let dx=-14;dx<=14;dx+=7){mark(x+dx,z-255,4,2,0xffffff);mark(x+dx,z+255,4,2,0xffffff);}
+      // 터미널·관제탑·유도로
+      baseBox(x+58,0,z+85,54,10,34,0x9da99f);
+      baseBox(x+58,10,z+85,58,1.5,38,0x354a43);
+      baseBox(x+58,0,z+45,28,.12,52,0x454e49);
+      for(let wx=x+38;wx<=x+78;wx+=10){
+        const win=new THREE.Mesh(new THREE.BoxGeometry(6,4,.2),new THREE.MeshBasicMaterial({color:0x8fc4d0}));
+        win.position.set(wx,5,z+67.7);baseGroup.add(win);
+      }
+      baseBox(x+100,0,z+80,9,27,9,0x63766b);
+      baseBox(x+100,27,z+80,17,4,17,0x344b45);
+      baseBox(x+100,31,z+80,12,.5,12,0xb8c1ad);
+      baseBox(x+58,.08,z+125,70,.08,12,0x454e49);
+      for(let dz=-245;dz<=245;dz+=35)for(const side of [-1,1]){
+        const lamp=new THREE.Mesh(new THREE.BoxGeometry(.9,.7,.9),baseMat(0xffdf72));
+        lamp.position.set(x+side*25,.55,z+dz);baseGroup.add(lamp);
+      }
+      airportSign(a.name,x+58,z+110);
+      airportSign(a.name,x,z-285);
+    });
+  }
   function baseBox(x,y,z,w,h,d,color) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d),baseMat(color));
     m.position.set(x,y+h/2,z); baseGroup.add(m); return m;
@@ -459,7 +508,7 @@
       light.position.set(x,.65,z); baseGroup.add(light);
     }
 
-    // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
+    // 멀리 떨어진 독립 공항 10곳 생성\n    buildRemoteAirports();\n    // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
     for(let n=0;n<32;n++){
       const a=n/32*Math.PI*2;
       const radius=1190+(n%4)*42;
@@ -1318,10 +1367,10 @@
     flying=true; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; resetFlightCourse();
     plane.position.copy(planeStart); plane.rotation.set(0,0,0);
     document.body.classList.remove('near-plane','near-terminal'); document.body.classList.add('flying');
-    $('planeAction').textContent='활주로에 착륙하고 내리기';
+    $('planeAction').textContent='활주로 착륙 / 운항 종료';
     $('baseHint').textContent='W 가속 · S 감속 · A/D 방향 · Space 상승 · Shift 하강';
-    if(isTouch) $('baseHint').textContent='화면 버튼 가속·상승·하강 · 왼쪽 드래그 선회 · 오른쪽 드래그 시점 · 빛나는 고리 통과!';
-    else $('baseHint').textContent='W/S 가속·감속 · A/D 선회 · Space/Shift 상승·하강 · 빛나는 고리 10개 통과!';
+    if(isTouch) $('baseHint').textContent='화면 버튼 가속·상승·하강 · 왼쪽 드래그 선회 · 오른쪽 드래그 시점 · 공항 10곳 탐험!';
+    else $('baseHint').textContent='W/S 가속·감속 · A/D 선회 · Space/Shift 상승·하강 · 공항 10곳 탐험!';
   }
   function exitPlane(){
     if(!flying) return;
@@ -1642,11 +1691,11 @@
   $('baseReturn').addEventListener('click', leaveBaseExplore);
   $('planeAction').addEventListener('click',()=>{
     if(flying){
-      if(planeAltitude<3 && plane.position.z>-420 && plane.position.z<480 && (Math.abs(plane.position.x)<16 || Math.abs(plane.position.x-96)<10)) {
+      const atMainRunway=plane.position.z>-420&&plane.position.z<480&&(Math.abs(plane.position.x)<38||Math.abs(plane.position.x-96)<22);\n      const atRemoteRunway=remoteAirports.some(a=>Math.abs(plane.position.x-a.x)<24&&Math.abs(plane.position.z-a.z)<275);\n      if(planeAltitude<3 && (atMainRunway||atRemoteRunway)) {
         if(passengerFlight && passengers>0){const pay=passengers*120;S.coins+=pay;save();toast('운항 완료! 승객 '+passengers+'명 도착 · 운임 +'+pay+' 코인');passengers=0;passengerFlight=false;}
         exitPlane();
       }
-      else toast('활주로 위에서 고도를 낮추면 착륙할 수 있어요!');
+      else toast('공항 활주로 위에서 고도를 낮춘 뒤 착륙 버튼을 눌러 주세요. 자동 착륙은 없습니다.');
     } else if(document.body.classList.contains('near-terminal')) {
       if(passengers===0){passengers=8;toast('승객 8명이 탑승 대기 중! 비행기로 이동하세요.');}
       else toast('승객 '+passengers+'명이 탑승 대기 중입니다.');
