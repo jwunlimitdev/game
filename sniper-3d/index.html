@@ -104,7 +104,7 @@
   #baseReturn { display:none;position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:12;padding:13px 22px;border:2px solid #d8c27e;background:#263b35;color:#f4e7bd;font:900 14px ui-monospace,monospace;box-shadow:3px 3px 0 #111; }
   body.base-mode #baseReturn { display:block; }
   #planeAction {display:none;position:fixed;left:10px;bottom:82px;transform:none;z-index:13;padding:13px 12px;max-width:46vw;white-space:normal;line-height:1.25;border:2px solid #e2c875;background:#263b35;color:#fff0bf;font-weight:900;font-size:13px;}
-  body.base-mode.near-plane #planeAction {display:block;}
+  body.base-mode.near-plane #planeAction,body.base-mode.near-terminal #planeAction {display:block;}
   body.base-mode.flying #planeAction {display:block;bottom:82px;}
   #planeControls {display:none;position:fixed;right:10px;bottom:82px;z-index:14;gap:7px;flex-direction:column;align-items:stretch;}
   #planeControls button {padding:12px 13px;min-width:92px;background:#263b35;color:#fff0bf;border:1px solid #d8c27e;font-weight:900;touch-action:none;user-select:none;}\n  #planeControls .planePad {display:flex;gap:6px;}\n  #planeControls .planePad button {flex:1;min-width:0;padding:12px 8px;}
@@ -387,7 +387,7 @@
       const lake=new THREE.Mesh(new THREE.CircleGeometry(1,48),new THREE.MeshPhongMaterial({color:0x527f91,transparent:true,opacity:.88,shininess:75}));
       lake.rotation.x=-Math.PI/2;lake.position.set(x,.11,z);lake.scale.set(rx,rz,1);baseGroup.add(lake);
     }
-    baseBox(0,.12,-22,64,.36,116,0x252c2b);
+    baseBox(0,.12,30,64,.36,900,0x252c2b);
     // 가장자리의 굵은 흰색 선
     baseBox(-30.5,.50,-22,1.1,.08,112,0xf4f0d8);
     baseBox(30.5,.50,-22,1.1,.08,112,0xf4f0d8);
@@ -413,11 +413,11 @@
     }
     // 화면에서 확실히 보이도록 조명 영향을 받지 않는 평면 활주로를 최상단에 추가
     const runwayTop = new THREE.Mesh(
-      new THREE.PlaneGeometry(64,116),
+      new THREE.PlaneGeometry(64,900),
       new THREE.MeshBasicMaterial({color:0x252c2b, side:THREE.DoubleSide})
     );
     runwayTop.rotation.x = -Math.PI/2;
-    runwayTop.position.set(0,.205,-22);
+    runwayTop.position.set(0,.205,30);
     runwayTop.renderOrder = 5;
     baseGroup.add(runwayTop);
     // BasicMaterial 표식은 그림자·조명과 관계없이 항상 선명하게 표시
@@ -431,8 +431,8 @@
       mark.renderOrder = 6;
       baseGroup.add(mark);
     }
-    runwayMark(-30,-22,1.1,112,0xf4f0d8);
-    runwayMark(30,-22,1.1,112,0xf4f0d8);
+    runwayMark(-30,30,1.1,890,0xf4f0d8);
+    runwayMark(30,30,1.1,890,0xf4f0d8);
     for(let z=-76;z<=32;z+=10) {
       runwayMark(0,z,1.6,6.5,0xfff2b5);
       runwayMark(-26,z,.35,3.5,0xd7d9c9);
@@ -444,14 +444,14 @@
     }
     for(const x of [-18,-12,-6,0,6,12,18]) runwayMark(x,-78,3.2,5.5,0xffffff);
     // 두 번째 평행 활주로: 동쪽 구역에 별도 포장면과 표시 추가
-    baseBox(96,.12,-22,30,.36,108,0x303735);
-    const runwayTwo = new THREE.Mesh(new THREE.PlaneGeometry(30,108),new THREE.MeshBasicMaterial({color:0x303735,side:THREE.DoubleSide}));
-    runwayTwo.rotation.x=-Math.PI/2; runwayTwo.position.set(96,.205,-22); runwayTwo.renderOrder=5; baseGroup.add(runwayTwo);
+    baseBox(96,.12,30,30,.36,800,0x303735);
+    const runwayTwo = new THREE.Mesh(new THREE.PlaneGeometry(30,800),new THREE.MeshBasicMaterial({color:0x303735,side:THREE.DoubleSide}));
+    runwayTwo.rotation.x=-Math.PI/2; runwayTwo.position.set(96,.205,30); runwayTwo.renderOrder=5; baseGroup.add(runwayTwo);
     function runwayTwoMark(x,z,w,d,color){
       const mark=new THREE.Mesh(new THREE.PlaneGeometry(w,d),new THREE.MeshBasicMaterial({color,side:THREE.DoubleSide}));
       mark.rotation.x=-Math.PI/2; mark.position.set(x,.213,z); mark.renderOrder=6; baseGroup.add(mark);
     }
-    runwayTwoMark(82,-22,.9,104,0xf4f0d8); runwayTwoMark(110,-22,.9,104,0xf4f0d8);
+    runwayTwoMark(82,30,.9,790,0xf4f0d8); runwayTwoMark(110,30,.9,790,0xf4f0d8);
     for(let z=-70;z<=26;z+=12) runwayTwoMark(96,z,1.35,6,0xfff2b5);
     for(let x=86;x<=106;x+=5) runwayTwoMark(x,29,2.5,1.2,0xffffff);
     for(let z=-76;z<=32;z+=8) for(const x of [80,112]){
@@ -495,7 +495,27 @@
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(1.5,.25,1.5),baseMat(0xf0d99a));lamp.position.set(x,5.2,z);baseGroup.add(lamp);
     }
     for(let i=0;i<4;i++){baseBox(-12+i*8,.1,48,4,1.5,7,[0x59685b,0x777d70,0x4c5b54,0x77745f][i]);baseBox(-12+i*8,1.6,48,2.5,.8,3,0x303a37);}
-  }
+    // 여객 터미널과 탑승 게이트
+    baseBox(0,0,112,58,10,28,0xb5b6aa);
+    baseBox(0,10,112,62,1.2,31,0x3d514f);
+    baseBox(0,2,97,38,5,.5,0x344b50);
+    for(let x=-24;x<=24;x+=8){
+      const glass=new THREE.Mesh(new THREE.BoxGeometry(5,5,.22),new THREE.MeshBasicMaterial({color:0x8bbac4}));
+      glass.position.set(x,5,97.3);baseGroup.add(glass);
+    }
+    baseBox(0,0,137,34,.25,22,0x4c5550);
+    for(let x=-12;x<=12;x+=6) baseBox(x,.2,137,3,.12,18,0xe8e4d0);
+    // 대기 중인 승객을 단순한 캐릭터로 표현
+    for(let n=0;n<8;n++){
+      const px=-15+(n%4)*10,pz=123+Math.floor(n/4)*7;
+      const body=new THREE.Mesh(new THREE.CylinderGeometry(.48,.58,1.35,8),baseMat([0x526b86,0x8c604c,0x657b65,0x8b8291][n%4]));
+      body.position.set(px,1.15,pz);baseGroup.add(body);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.38,8,8),baseMat(0xd5b08c));
+      head.position.set(px,2.05,pz);baseGroup.add(head);
+      const bag=new THREE.Mesh(new THREE.BoxGeometry(.65,.8,.4),baseMat(0x454b50));
+      bag.position.set(px+.7,.65,pz);baseGroup.add(bag);
+    }
+    baseBox(0,.1,151,3,.2,8,0xffd65a);
   // 장식용 무장 없는 전투기 모델: 비행 체험용
   const plane = new THREE.Group();
   const planeMat = c => new THREE.MeshLambertMaterial({color:c});
@@ -510,6 +530,7 @@
   buildBaseWorld();
   baseGroup.visible = false;
   let flying = false, planeSpeed = 0, planeAltitude = 0, planeYaw = 0, planePitch = 0, planeRoll = 0;
+  let passengers=0, passengerFlight=false;
   const planeStart = V(0,.65,-48);
   let planeCrashTimer=0, planeCrashGroup=null;
   const planeBuildingBounds=[
@@ -542,7 +563,7 @@
   function resetFlightCourse(){
     planeGateIndex=0;planeGateFlash=0;
     flightGates.forEach((g,i)=>{g.passed=false;g.group.visible=true;g.group.scale.setScalar(1);});
-    $('planeHud').textContent='비행 챌린지 · 고리 0 / '+flightGates.length;
+    $('planeHud').textContent='여객 운항 · 승객 '+passengers+'명 · 고리 0 / '+flightGates.length;
   }
   function updateFlightCourse(dt){
     planeGateFlash=Math.max(0,planeGateFlash-dt);
@@ -1019,8 +1040,8 @@
     yaw = 0; pitch = -0.12; ads = false;
     joyX = joyY = 0; joyId = null; lookId = null; showJoy(false);
     camera.fov = 70; camera.updateProjectionMatrix();
-    if(isTouch) $('baseHint').textContent='왼쪽 드래그 이동 · 오른쪽 드래그 시점 변경';
-    else $('baseHint').textContent='WASD 이동 · 마우스 시점 변경 · 기지 자유 탐험';
+    if(isTouch) $('baseHint').textContent='터미널에서 승객 모으기 · 비행기에 탑승해 운항';
+    else $('baseHint').textContent='WASD 이동 · 여객 터미널에서 승객 모으기 · 비행 후 착륙';
   }
   function leaveBaseExplore() {
     releaseMouse();
@@ -1278,9 +1299,12 @@
       P.g.position.x=clamp(P.g.position.x+mv.x,-63,63);
       P.g.position.z=clamp(P.g.position.z+mv.z,-63,63);
     }
+    const nearTerminal = Math.hypot(P.g.position.x,P.g.position.z-140)<13;
+    document.body.classList.toggle('near-terminal',nearTerminal && !flying);
     const nearPlane = Math.hypot(P.g.position.x-plane.position.x,P.g.position.z-plane.position.z)<7;
     document.body.classList.toggle('near-plane',nearPlane);
-    if(nearPlane) $('planeAction').textContent='✈ 전투기 탑승';
+    if(nearTerminal) $('planeAction').textContent=passengers>0?'승객 '+passengers+'명 탑승 완료':'🧳 승객 8명 모으기';
+    else if(nearPlane) $('planeAction').textContent='✈ 여객기 탑승';
     const eye=P.g.position.clone().add(V(0,1.7,0));
     camera.position.copy(eye); camera.rotation.order='YXZ';
     aimTarget.copy(eye).addScaledVector(dirFromAngles(yaw,pitch),100);
@@ -1289,9 +1313,11 @@
 
   function boardPlane(){
     if(flying) return;
+    if(passengers===0){toast('먼저 여객 터미널에서 승객을 모아 주세요!');return;}
+    passengerFlight=true;
     flying=true; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; resetFlightCourse();
     plane.position.copy(planeStart); plane.rotation.set(0,0,0);
-    document.body.classList.remove('near-plane'); document.body.classList.add('flying');
+    document.body.classList.remove('near-plane','near-terminal'); document.body.classList.add('flying');
     $('planeAction').textContent='활주로에 착륙하고 내리기';
     $('baseHint').textContent='W 가속 · S 감속 · A/D 방향 · Space 상승 · Shift 하강';
     if(isTouch) $('baseHint').textContent='화면 버튼 가속·상승·하강 · 왼쪽 드래그 선회 · 오른쪽 드래그 시점 · 빛나는 고리 통과!';
@@ -1616,8 +1642,14 @@
   $('baseReturn').addEventListener('click', leaveBaseExplore);
   $('planeAction').addEventListener('click',()=>{
     if(flying){
-      if(planeAltitude<3 && plane.position.z>-76 && plane.position.z<-9 && (Math.abs(plane.position.x)<16 || Math.abs(plane.position.x-96)<10)) exitPlane();
+      if(planeAltitude<3 && plane.position.z>-420 && plane.position.z<480 && (Math.abs(plane.position.x)<16 || Math.abs(plane.position.x-96)<10)) {
+        if(passengerFlight && passengers>0){const pay=passengers*120;S.coins+=pay;save();toast('운항 완료! 승객 '+passengers+'명 도착 · 운임 +'+pay+' 코인');passengers=0;passengerFlight=false;}
+        exitPlane();
+      }
       else toast('활주로 위에서 고도를 낮추면 착륙할 수 있어요!');
+    } else if(document.body.classList.contains('near-terminal')) {
+      if(passengers===0){passengers=8;toast('승객 8명이 탑승 대기 중! 비행기로 이동하세요.');}
+      else toast('승객 '+passengers+'명이 탑승 대기 중입니다.');
     } else if(document.body.classList.contains('near-plane')) boardPlane();
   });
   const planeButtonKeys = {planeForward:'PlaneForward',planeBack:'PlaneBack'};
