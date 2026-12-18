@@ -508,7 +508,9 @@
       light.position.set(x,.65,z); baseGroup.add(light);
     }
 
-    // 멀리 떨어진 독립 공항 10곳 생성\n    buildRemoteAirports();\n    // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
+    // 멀리 떨어진 독립 공항 10곳 생성
+    buildRemoteAirports();
+    // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
     for(let n=0;n<32;n++){
       const a=n/32*Math.PI*2;
       const radius=1190+(n%4)*42;
@@ -1345,8 +1347,8 @@
     if(joyX||joyY){mv.addScaledVector(r,joyX);mv.addScaledVector(f,-joyY);}
     if(mv.lengthSq()>0.0001){
       mv.normalize().multiplyScalar(9*dt);
-      P.g.position.x=clamp(P.g.position.x+mv.x,-63,63);
-      P.g.position.z=clamp(P.g.position.z+mv.z,-63,63);
+      P.g.position.x=clamp(P.g.position.x+mv.x,-1420,1420);
+      P.g.position.z=clamp(P.g.position.z+mv.z,-1420,1420);
     }
     const nearTerminal = Math.hypot(P.g.position.x,P.g.position.z-140)<13;
     document.body.classList.toggle('near-terminal',nearTerminal && !flying);
@@ -1691,7 +1693,9 @@
   $('baseReturn').addEventListener('click', leaveBaseExplore);
   $('planeAction').addEventListener('click',()=>{
     if(flying){
-      const atMainRunway=plane.position.z>-420&&plane.position.z<480&&(Math.abs(plane.position.x)<38||Math.abs(plane.position.x-96)<22);\n      const atRemoteRunway=remoteAirports.some(a=>Math.abs(plane.position.x-a.x)<24&&Math.abs(plane.position.z-a.z)<275);\n      if(planeAltitude<3 && (atMainRunway||atRemoteRunway)) {
+      const atMainRunway=plane.position.z>-420&&plane.position.z<480&&(Math.abs(plane.position.x)<38||Math.abs(plane.position.x-96)<22);
+      const atRemoteRunway=remoteAirports.some(a=>Math.abs(plane.position.x-a.x)<24&&Math.abs(plane.position.z-a.z)<275);
+      if(planeAltitude<3 && (atMainRunway||atRemoteRunway)) {
         if(passengerFlight && passengers>0){const pay=passengers*120;S.coins+=pay;save();toast('운항 완료! 승객 '+passengers+'명 도착 · 운임 +'+pay+' 코인');passengers=0;passengerFlight=false;}
         exitPlane();
       }
