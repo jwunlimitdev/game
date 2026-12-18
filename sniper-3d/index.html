@@ -334,6 +334,7 @@
   const baseGroup = new THREE.Group();
   scene.add(baseGroup);
   const baseMat = c => new THREE.MeshLambertMaterial({color:c});
+  let remoteAirportsBuilt = false;
   const remoteAirports = [
     {name:'한빛 국제공항',x:-1100,z:-950},{name:'동해 국제공항',x:-550,z:-950},
     {name:'미래 국제공항',x:0,z:-950},{name:'서해 국제공항',x:550,z:-950},
@@ -508,8 +509,6 @@
       light.position.set(x,.65,z); baseGroup.add(light);
     }
 
-    // 멀리 떨어진 독립 공항 10곳 생성
-    buildRemoteAirports();
     // 넓어진 비행 구역의 원거리 지형: 방향 감각을 잡을 수 있는 낮은 산맥과 언덕
     for(let n=0;n<32;n++){
       const a=n/32*Math.PI*2;
@@ -1084,6 +1083,8 @@
     document.body.classList.add('base-mode');
     obstacleMeshes.forEach(m => m.visible = false);
     baseGroup.visible = true;
+    // 무거운 원거리 공항 모델은 시작 화면이 아닌 기지 진입 시 한 번만 생성
+    if(!remoteAirportsBuilt){buildRemoteAirports();remoteAirportsBuilt=true;}
     ground.material.color.setHex(0x59635b);
     P.g.position.set(0,0,48); P.g.visible = false;
     flying=false; planeSpeed=0; planeAltitude=0; planeYaw=0; planePitch=0; planeRoll=0; plane.position.copy(planeStart); plane.rotation.set(0,0,0);
