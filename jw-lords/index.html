@@ -10,7 +10,7 @@ function panel(title,body,buttons){o.classList.remove('hide');o.innerHTML='<h1>'
 function menu(){mode='menu';panel('JW LORDS','3D 왕국 모험 · 좌우로 드래그해 × 게이트를 선택! · 골드 '+save.gold,[['모험 시작',start],['왕국 관리',town],['게임 목록',()=>location.href='../']])}
 function town(){mode='town';panel('나의 왕국','성 Lv.'+save.castle+' · 골드 '+save.gold+' · 영웅 '+save.heroes,[['성 강화 '+(50*save.castle)+'G',()=>buy('castle',50*save.castle)],['병사 훈련 '+(30*(save.train+1))+'G',()=>buy('train',30*(save.train+1))],['영웅 모집 100G',()=>buy('heroes',100)],['모험 출발',start],['뒤로',menu]])}
 function buy(k,cost){if(save.gold<cost){alert('골드가 부족해요');return}save.gold-=cost;save[k]++;store();town()}
-function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;battle=null;sparks=[];for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%2===0?'×':'+',opB:i%3===0?'−':(i%2===0?'+':'×'),done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:5+i+save.level,done:false})}events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:25+save.level*5,done:false})}
+function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;battle=null;sparks=[];for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%2===0?'×':'+',opB:i%3===0?'−':(i%2===0?'+':'×'),done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:5+i+save.level,done:false})}for(let j=0;j<6;j++)events.push({z:12+j*2,type:'pickup',done:false});events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:25+save.level*5,done:false})}
 function end(win){mode='end';if(win){reward=100+save.level*20;save.gold+=reward;save.level++;store()}panel(win?'도시 점령!':'다시 도전',win?'보상 +'+reward+'G':'병사를 더 모아 보세요',[['다음 모험',start],['왕국 관리',town],['메뉴',menu]])}
 function move(e){tx=Math.max(-.85,Math.min(.85,(e.clientX/W-.5)*2))}
 c.onpointerdown=e=>{if(mode==='run'){drag=true;c.setPointerCapture(e.pointerId);move(e)}};c.onpointermove=e=>{if(drag)move(e)};c.onpointerup=c.onpointercancel=()=>drag=false;
@@ -23,7 +23,7 @@ if(battle){battle.timer-=dt;if(battle.timer<=0){battle.timer=.22;let hit=Math.ma
 d+=dt*6;
 for(let e of events){if(e.done||d<e.z)continue;e.done=true;
 if(e.type==='gate'){let left=x<0,v=left?e.a:e.b,op=left?e.opA:e.opB,old=n;n=op==='×'?Math.min(9999,n*v):op==='−'?Math.max(1,n-v):Math.min(9999,n+v);message=old+' '+op+' '+v+' = '+n;flash=1.2}
-else if(e.type==='bonus'){n+=10;message='보너스! +10';flash=1}
+else if(e.type==='pickup'){if(x<0){n++;message='+1 병사';flash=.5}}else if(e.type==='bonus'){n+=10;message='보너스! +10';flash=1}
 else{battle={event:e,hp:e.need,max:e.need,timer:.15};message='전투 시작!';flash=.7;return}
 }}
 function poly(p,color){g.fillStyle=color;g.beginPath();p.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fill()}
@@ -48,11 +48,11 @@ function soldier(a,b,t,enemy=false){g.fillStyle='#0003';g.beginPath();g.ellipse(
 for(let i=23;i>=0;i--){let z=Math.floor(d/2)*2+i*2;if(z<d||z>d+48)continue;let q=proj(z);tree(q,-1);tree(q,1)}
 for(let e of [...events].reverse()){if(e.done||e.z<d||e.z>d+48)continue;let q=proj(e.z),t=10+q.k*Math.min(W*.18,115);
 if(e.type==='gate'){for(let side of [-1,1]){let a=W/2+side*W*(.025+.19*q.k),w=W*(.04+.30*q.k),h=12+q.k*Math.min(H*.27,180),b=q.y;let neg=(side<0?e.opA:e.opB)==='−';let color=neg?'#dc4149':side<0?'#238cdb':'#20a86b';block(a-w/2,b,w,h,Math.max(3,w*.08),color,neg?'#84252e':side<0?'#15518b':'#126342',neg?'#ff9b98':side<0?'#83ddff':'#9bf0b6');g.strokeStyle='#f8df96';g.lineWidth=2;g.strokeRect(a-w/2,b-h,w,h);txt((side<0?e.opA:e.opB)+(side<0?e.a:e.b),a,b-h*.32,Math.max(12,h*.46),'#fff9dc')}}
-else if(e.type==='bonus'){let a=W/2,b=q.y;block(a-t*.4,b,t*.8,t*.55,t*.2,'#d59b26','#97601a','#ffe68b');txt('★ +10',a,b-t*.75,Math.max(14,t*.3),'#ffe88e')}
+else if(e.type==='pickup'){let a=W*.27,b=q.y,w=W*.14,h=12+q.k*H*.12;block(a-w/2,b,w,h,w*.09,'#167bd5','#11548f','#8edcff');txt('+1',a,b-h*.2,Math.max(12,h*.6));}else if(e.type==='bonus'){let a=W/2,b=q.y;block(a-t*.4,b,t*.8,t*.55,t*.2,'#d59b26','#97601a','#ffe68b');txt('★ +10',a,b-t*.75,Math.max(14,t*.3),'#ffe88e')}
 else if(e.type==='city'){let a=W/2,b=q.y,w=t*1.6;block(a-w/2,b,w,t*.9,t*.25,'#9daab9','#637589','#d7e1ea');for(let j=0;j<4;j++)block(a-w/2+j*w*.27,b-t*.9,w*.15,t*.25,t*.1,'#aab9c9','#69798b','#e1e9f0');txt('🏰 도시',a,b-t*1.3,Math.max(14,t*.25))}
 else{if(mode==='run'&&e.z-d<22){let px=W/2+x*W*.39,py=H*.82;for(let j=0;j<Math.min(n,18);j++){let phase=(performance.now()/650+j*.137)%1,ax=px+(j%5-2)*9,ay=py,ex=W/2+(j%5-2)*tSafe(q.k),ey=q.y-12;let bx=ax+(ex-ax)*phase,by=ay+(ey-ay)*phase;g.strokeStyle='#ffd75e';g.lineWidth=2;g.beginPath();g.moveTo(bx,by);g.lineTo(bx-(ex-ax)*.08,by-(ey-ay)*.08);g.stroke();}}for(let i=0;i<Math.min(e.need,24);i++)soldier(W/2+(i%6-2.5)*t*.55,q.y+Math.floor(i/6)*t*.35,t*.7,true);txt('상대 '+e.need,W/2,q.y-t*1.5,Math.max(13,t*.32),'#ffdfaa');g.fillStyle='#642a37';g.fillRect(W/2-t*.65,q.y-t*1.4,t*1.3,5);g.fillStyle='#ff514e';g.fillRect(W/2-t*.65,q.y-t*1.4,t*1.3,5)}}
-let px=W/2+x*W*.39,py=H*.88,t=Math.min(W/20,27);
-for(let i=0;i<Math.min(n,80);i++){let a=px+(i%8-3.5)*t*.8,b=py-Math.floor(i/8)*t*.65;if(a>4&&a<W-4)soldier(a,b,t)}
+let px=W/2+x*W*.39,py=H*.82,t=Math.min(W/17,34);
+for(let i=0;i<Math.min(n,120);i++){let a=px+(i%8-3.5)*t*.8,b=py-Math.floor(i/8)*t*.65;if(a>4&&a<W-4)soldier(a,b,t)}
 soldier(px,py+10,t*1.35);txt('♛ '+n,px,py-t*2.1,22,'#ffe08a');
 if(battle&&mode==='run'){
 let bx=W/2,by=H*.47,sz=Math.min(W*.22,115);
@@ -64,7 +64,7 @@ txt('보스 '+battle.hp+' / '+battle.max,bx,by-sz*1.75,Math.min(22,W/18));
 for(let j=0;j<Math.min(n,28);j++){let p=(performance.now()/380+j*.137)%1,ax=px+(j%7-3)*t*.7,ay=py-t,ex=bx+(j%5-2)*sz*.12,ey=by-sz*.6;let xx=ax+(ex-ax)*p,yy=ay+(ey-ay)*p;g.strokeStyle='#ffe67b';g.lineWidth=3;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx-(ex-ax)*.09,yy-(ey-ay)*.09);g.stroke()}
 }
 if(flash>0&&mode==='run')txt(message,W/2,H*.34,Math.min(26,W/13),'#fff18a');
-hud.innerHTML='<span>Lv.'+save.level+' · 병사 '+n+'</span><span>🪙 '+save.gold+'</span>'
+hud.innerHTML='<span style="background:#243650cc;border-radius:12px;padding:7px">👑 Lv.'+save.level+' · 병사 '+n+'</span><span style="background:#243650cc;border-radius:12px;padding:7px">🪙 '+save.gold+'</span>'
 }
 function frame(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(frame)}menu();requestAnimationFrame(frame);
 </script></html>
