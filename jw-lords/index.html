@@ -10,7 +10,7 @@ function panel(title,body,buttons){o.classList.remove('hide');o.innerHTML='<h1>'
 function menu(){mode='menu';panel('JW LORDS','3D 왕국 모험 · 좌우로 드래그해 × 게이트를 선택! · 골드 '+save.gold,[['모험 시작',start],['왕국 관리',town],['게임 목록',()=>location.href='../']])}
 function town(){mode='town';panel('나의 왕국','성 Lv.'+save.castle+' · 골드 '+save.gold+' · 영웅 '+save.heroes,[['성 강화 '+(50*save.castle)+'G',()=>buy('castle',50*save.castle)],['병사 훈련 '+(30*(save.train+1))+'G',()=>buy('train',30*(save.train+1))],['영웅 모집 100G',()=>buy('heroes',100)],['모험 출발',start],['뒤로',menu]])}
 function buy(k,cost){if(save.gold<cost){alert('골드가 부족해요');return}save.gold-=cost;save[k]++;store();town()}
-function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%3===0?'×':'+',opB:i%4===0?'×':'+',done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:5+i+save.level,done:false})}events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:15+save.level*3,done:false})}
+function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%2===0?'×':'+',opB:i%2===0?'+':'×',done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:5+i+save.level,done:false})}events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:15+save.level*3,done:false})}
 function end(win){mode='end';if(win){reward=100+save.level*20;save.gold+=reward;save.level++;store()}panel(win?'도시 점령!':'다시 도전',win?'보상 +'+reward+'G':'병사를 더 모아 보세요',[['다음 모험',start],['왕국 관리',town],['메뉴',menu]])}
 function move(e){tx=Math.max(-.85,Math.min(.85,(e.clientX/W-.5)*2))}
 c.onpointerdown=e=>{if(mode==='run'){drag=true;c.setPointerCapture(e.pointerId);move(e)}};c.onpointermove=e=>{if(drag)move(e)};c.onpointerup=c.onpointercancel=()=>drag=false;
@@ -44,7 +44,7 @@ else{for(let i=0;i<Math.min(e.need,24);i++)soldier(W/2+(i%6-2.5)*t*.55,q.y+Math.
 let px=W/2+x*W*.39,py=H*.88,t=Math.min(W/20,27);
 for(let i=0;i<Math.min(n,80);i++){let a=px+(i%8-3.5)*t*.8,b=py-Math.floor(i/8)*t*.65;if(a>4&&a<W-4)soldier(a,b,t)}
 soldier(px,py+10,t*1.35);txt('♛ '+n,px,py-t*2.1,22,'#ffe08a');
-if(flash>0&&mode==='run')txt(message,W/2,H*.34,26,'#fff18a');
+if(flash>0&&mode==='run')txt(message,W/2,H*.34,Math.min(26,W/13),'#fff18a');
 hud.innerHTML='<span>Lv.'+save.level+' · 병사 '+n+'</span><span>🪙 '+save.gold+'</span>'
 }
 function frame(t){let dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(frame)}menu();requestAnimationFrame(frame);
