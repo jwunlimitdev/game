@@ -50,22 +50,34 @@ $('panel').innerHTML=h;$('quest').innerHTML='<div class="row"><span>작물 5개 
 const cv=$('map'),ctx=cv.getContext('2d');let hits=[];
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
 function label(t,x,y,size=18,color='#fff'){ctx.fillStyle=color;ctx.font='bold '+size+'px system-ui';ctx.textAlign='center';ctx.fillText(t,x,y)}
-function draw(){rect(0,0,960,560,'#8ab965');for(let i=0;i<180;i++){let x=(i*137+19)%960,y=(i*79+31)%560;rect(x,y,5,3,'#78a955')}
-rect(0,0,960,102,'#abd5df');rect(0,75,960,27,'#719b50');rect(0,92,960,12,'#c5a36d');
-rect(34,36,130,55,'#b65038');ctx.fillStyle='#803a29';ctx.beginPath();ctx.moveTo(20,38);ctx.lineTo(99,3);ctx.lineTo(178,38);ctx.fill();rect(79,57,40,34,'#603c29');label('농장 창고',99,52,15);
-rect(740,35,160,57,'#b47c49');ctx.fillStyle='#754a32';ctx.beginPath();ctx.moveTo(725,37);ctx.lineTo(820,4);ctx.lineTo(915,37);ctx.fill();label('축사',820,61,17);label(s.animals.map((n,i)=>n?animals[i][1]+n:'').join(' '),820,84,17);
-let cols=8,rows=Math.ceil(s.plots.length/cols),w=108,h=Math.min(85,Math.floor(425/rows));hits=[];
-s.plots.forEach((p,i)=>{let x=18+(i%cols)*116,y=116+Math.floor(i/cols)*(h+6);hits.push({x,y,w,h,i});rect(x,y,w,h,'#62432d');rect(x+3,y+3,w-6,h-6,'#96643f');for(let k=0;k<3;k++)rect(x+7,y+10+k*(h-16)/3,w-14,3,'#805435');if(p){let c=crops[p.c],ready=p.g>=c[4];label(ready?c[1]:p.g?'🌿':'🌱',x+w/2,y+h*.56,Math.min(38,h*.5));label(ready?'수확 가능':c[0]+' '+p.g+'/'+c[4],x+w/2,y+h-9,13,ready?'#ffed82':'#fff');if(p.water)label('💧',x+w-14,y+17,15);rect(x+8,y+h-5,(w-16)*p.g/c[4],3,'#b7e56c')}else{label('＋',x+w/2,y+h*.58,24,'#d3b48a');label('밭 '+(i+1),x+w/2,y+h-8,12,'#f1d8b2')}});
-label('JW FARM • '+s.day+'일차',480,552,13,'#294d29');drawFarmer()}
+// First-person view: project the farm from the farmer's eye level.
+let viewHits=[];
+function draw(){
+let W=960,H=560,horizon=190;
+rect(0,0,W,H,'#a9d9ed');rect(0,horizon,W,H-horizon,'#85b75f');
+rect(0,horizon-14,W,18,'#6e9954');
+for(let i=0;i<18;i++){let x=(i*113+40)%W;ctx.fillStyle='#789c60';ctx.beginPath();ctx.arc(x,horizon-10,20+(i%4)*7,Math.PI,0);ctx.fill()}
+ctx.fillStyle='#fff5c9';ctx.beginPath();ctx.arc(820,65,30,0,Math.PI*2);ctx.fill();
+let cols=8,rows=Math.ceil(s.plots.length/cols),w=108,h=Math.min(85,Math.floor(425/rows));hits=[];viewHits=[];
+s.plots.forEach((p,i)=>{let x=18+(i%cols)*116,y=116+Math.floor(i/cols)*(h+6);hits.push({x,y,w,h,i})});
+let dir=farmer.dir==='up'?-Math.PI/2:farmer.dir==='left'?Math.PI:farmer.dir==='right'?0:Math.PI/2;
+let fx=Math.cos(dir),fy=Math.sin(dir),rx=-fy,ry=fx;
+function project(x,y,z=0){let dx=x-farmer.x,dy=y-farmer.y,depth=dx*fx+dy*fy,side=dx*rx+dy*ry;if(depth<8)return null;let scale=400/depth;return {x:480+side*scale,y:horizon+115*scale/4-z*scale,scale,depth}}
+function poly(pts,color){ctx.fillStyle=color;ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.closePath();ctx.fill()}
+let objects=hits.map(a=>({...a,p:s.plots[a.i]})).map(a=>({...a,center:project(a.x+a.w/2,a.y+a.h/2)})).filter(a=>a.center).sort((a,b)=>b.center.depth-a.center.depth);
+for(let a of objects){let {x,y,w,h,p,i,center}=a;let corners=[[x,y],[x+w,y],[x+w,y+h],[x,y+h]].map(q=>project(...q));if(corners.some(q=>!q))continue;if(corners.every(q=>q.x<0)||corners.every(q=>q.x>W))continue;poly(corners,'#65432e');let inner=[[x+4,y+4],[x+w-4,y+4],[x+w-4,y+h-4],[x+4,y+h-4]].map(q=>project(...q));if(inner.every(Boolean))poly(inner,'#996540');let size=Math.min(100,center.scale*15);if(p){let c=crops[p.c];label(p.g>=c[4]?c[1]:p.g?'🌿':'🌱',center.x,center.y,size);if(p.g>=c[4])label('수확',center.x,center.y+15,Math.min(20,size*.4),'#ffe795')}viewHits.push({i,x:center.x,y:center.y,r:Math.max(20,size*.6)})}
+rect(0,0,220,36,'#203e2bcc');label('1인칭 · '+s.day+'일차',110,24,17);
+label('＋',480,280,26,'#fff');label('이동: 방향키 / 화면 버튼',480,540,16,'#203e2b');
+}
 let farmer={x:480,y:108,dir:'down',moving:false}, keys=new Set(),target=null,last=0,walk=0;
 function drawFarmer(){let x=farmer.x,y=farmer.y,b=farmer.moving?Math.sin(walk)*3:0;ctx.save();ctx.translate(x,y);ctx.fillStyle='#0005';ctx.beginPath();ctx.ellipse(0,4,15,6,0,0,Math.PI*2);ctx.fill();rect(-8,-5,6,10+b,'#304a76');rect(2,-5,6,10-b,'#304a76');rect(-10,-23,20,19,'#e6ad43');rect(-14,-21,5,13,'#f0bd88');rect(9,-21,5,13,'#f0bd88');rect(-9,-37,18,15,'#f0bd88');rect(-14,-40,28,6,'#b77b32');rect(-9,-46,18,8,'#e7b45a');if(farmer.dir!=='up'){rect(-5,-30,3,3,'#392b25');rect(3,-30,3,3,'#392b25')}ctx.restore()}
 function move(dx,dy){farmer.x=Math.max(15,Math.min(945,farmer.x+dx));farmer.y=Math.max(48,Math.min(540,farmer.y+dy));if(dx||dy)farmer.dir=Math.abs(dx)>Math.abs(dy)?dx>0?'right':'left':dy>0?'down':'up'}
-function work(){let hit=hits.find(a=>farmer.x>=a.x&&farmer.x<a.x+a.w&&farmer.y>=a.y&&farmer.y<a.y+a.h);if(hit)plot(hit.i);else msg('밭 가까이 이동하세요.')}
+function work(){let hit=hits.filter(a=>{let dx=a.x+a.w/2-farmer.x,dy=a.y+a.h/2-farmer.y;return Math.hypot(dx,dy)<95}).sort((a,b)=>Math.hypot(a.x+a.w/2-farmer.x,a.y+a.h/2-farmer.y)-Math.hypot(b.x+b.w/2-farmer.x,b.y+b.h/2-farmer.y))[0];if(hit)plot(hit.i);else msg('밭 가까이 이동하세요.')}
 function tick(t){let dt=Math.min(40,t-last||16);last=t;if(entered){let dx=(keys.has('right')?1:0)-(keys.has('left')?1:0),dy=(keys.has('down')?1:0)-(keys.has('up')?1:0);if(!dx&&!dy&&target){let a=target.x-farmer.x,b=target.y-farmer.y,d=Math.hypot(a,b);if(d<5)target=null;else{dx=a/d;dy=b/d}}farmer.moving=!!(dx||dy);if(farmer.moving){let d=Math.hypot(dx,dy);move(dx/d*dt*.19,dy/d*dt*.19);walk+=dt*.015;draw()}}requestAnimationFrame(tick)}
 const dirs={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',a:'left',d:'right',w:'up',s:'down'};
 document.addEventListener('keydown',e=>{if(!entered)return;let d=dirs[e.key];if(d){e.preventDefault();target=null;keys.add(d)}if(e.key===' '&&!e.repeat){e.preventDefault();work()}});
 document.addEventListener('keyup',e=>{if(dirs[e.key])keys.delete(dirs[e.key])});window.addEventListener('blur',()=>keys.clear());
 document.querySelectorAll('[data-dir]').forEach(b=>{b.style.touchAction='none';b.addEventListener('pointerdown',e=>{e.preventDefault();target=null;keys.add(b.dataset.dir);b.setPointerCapture(e.pointerId)});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>keys.delete(b.dataset.dir)))});
 $('interact').onclick=work;requestAnimationFrame(tick);
-cv.addEventListener('click',e=>{if(!entered)return;let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*560/r.height;let hit=hits.find(a=>x>=a.x&&x<a.x+a.w&&y>=a.y&&y<a.y+a.h);if(hit){target={x:hit.x+hit.w/2,y:hit.y+hit.h/2};plot(hit.i)}else target={x,y}});
+cv.addEventListener('click',e=>{if(!entered)return;let r=cv.getBoundingClientRect(),x=(e.clientX-r.left)*960/r.width,y=(e.clientY-r.top)*560/r.height;let hit=viewHits.find(a=>Math.hypot(x-a.x,y-a.y)<a.r);if(hit){let a=hits[hit.i];target={x:a.x+a.w/2,y:a.y+a.h/2};msg('밭으로 이동 중 · 도착 후 작업을 누르세요.')}else{farmer.dir=x<400?'left':x>560?'right':y<250?'up':'down';draw()}});
 </script></html>
