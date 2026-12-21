@@ -8,7 +8,7 @@ const names=[...crops.map(c=>[c[0],c[1],c[3]]),...animals.map(a=>[a[3],a[4],a[5]
 const $=id=>document.getElementById(id),fmt=n=>Math.round(n).toLocaleString('ko-KR'),msg=t=>$('log').textContent=t;
 const fresh=()=>({money:500,day:1,plots:Array(8).fill(null),seeds:[5,2,...Array(8).fill(0)],stock:Array(14).fill(0),animals:Array(4).fill(0),xp:0,earned:0,weather:'맑음',harvest:0,sold:0,auto:false,feed:0,claimed:false,market:1,log:[],sprinkler:0,barn:0,spent:0,contracts:0,orders:[],orderDay:0,delivered:0,bonus:0,weatherShield:false});
 let s=fresh(),tool=0,tab=0,entered=false;const tabs=['🛠️ 작업','🏪 상점','📦 출하','🐄 축사','🏗️ 시설','📊 장부'];
-const level=()=>1+Math.floor(s.xp/20),price=i=>Math.round(names[i][2]*s.market),cost=()=>200+(s.plots.length-8)*50;
+const level=()=>1+Math.floor(s.xp/20),price=i=>Math.round(names[i][2]*s.market*(1+(s.roadLv||0)*.05)),cost=()=>200+(s.plots.length-8)*50;
 function startGame(){try{let a=JSON.parse(localStorage.getItem('jwFarm2')||localStorage.getItem('jwFarm1'));if(a&&Array.isArray(a.plots)){s={...fresh(),...a};s.seeds=Array.from({length:10},(_,i)=>a.seeds?.[i]||0);s.stock=Array.from({length:14},(_,i)=>a.stock?.[i]||0);if(!localStorage.getItem('jwFarm2')){s.stock=Array(14).fill(0);for(let i=0;i<6;i++)s.stock[i]=a.stock?.[i]||0;s.stock[10]=a.stock?.[6]||0;s.stock[11]=a.stock?.[7]||0;}s.animals=Array.from({length:4},(_,i)=>a.animals?.[i]||0)}}catch(e){}entered=true;$('start').hidden=true;render();msg('농장에 오신 것을 환영합니다!')}
 function save(show=false){try{localStorage.setItem('jwFarm2',JSON.stringify(s));if(show)msg('저장 완료')}catch(e){msg('저장 공간을 사용할 수 없습니다.')}}
 function change(t){tab=t;render()}
@@ -30,7 +30,10 @@ function bulkPlant(){if(tool>=10)return msg('먼저 작물을 선택하세요');
 function bulkHarvest(){let n=0;s.plots.forEach((p,i)=>{if(p&&p.g>=crops[p.c][4]){s.stock[p.c]++;s.harvest++;s.xp+=3;s.plots[i]=null;n++}});save();render();msg(n+'개 수확 완료')}
 function upgrade(kind){if(s.money<2500||s.fertility)return;s.money-=2500;s.spent+=2500;s.fertility=true;record('토양 개선 완료');save();render();msg('시설 업그레이드 완료!')}
 function fertilize(){if(!s.fertility)return;let n=0;s.plots.forEach(p=>{if(p&&p.g<crops[p.c][4]){p.g++;n++}});s.fertility=false;save();render();msg('토양 개선 효과: '+n+'칸 성장!')}
-function render(){let l=level();$('stats').innerHTML=[['💰 자금',fmt(s.money)+'원'],['📅 날짜',s.day+'일'],['⭐ 레벨','Lv.'+l],['🌦️ 날씨',s.weather]].map(a=>'<div class="stat"><small>'+a[0]+'</small>'+a[1]+'</div>').join('');$('tabs').innerHTML=tabs.map((t,i)=>'<button class="'+(i===tab?'active':'')+'" onclick="change('+i+')">'+t+'</button>').join('');
+function season(){return ['봄','여름','가을','겨울'][Math.floor((s.day-1)/30)%4]}
+function year(){return 1+Math.floor((s.day-1)/120)}
+function invest(){let lv=s.roadLv||0, cost=1500*(lv+1);if(lv>=3||s.money<cost)return;s.money-=cost;s.spent+=cost;s.roadLv=lv+1;record('유통 센터 Lv.'+(lv+1)+' 건설');save();render();msg('유통 센터 업그레이드 완료!')}
+function render(){let l=level();$('stats').innerHTML=[['💰 자금',fmt(s.money)+'원'],['📅 날짜',s.day+'일'],['⭐ 레벨','Lv.'+l],['🌦️ 날씨',s.weather],['🍂 계절',year()+'년 '+season()]].map(a=>'<div class="stat"><small>'+a[0]+'</small>'+a[1]+'</div>').join('');$('tabs').innerHTML=tabs.map((t,i)=>'<button class="'+(i===tab?'active':'')+'" onclick="change('+i+')">'+t+'</button>').join('');
 let h='';if(tab===0){h='<h2>🛠️ 농장 작업</h2><p class="hint">도구를 고른 뒤 지도에서 밭을 누르세요. 물주기와 비는 성장을 촉진합니다.</p><div class="items">'+crops.map((c,i)=>'<button class="'+(tool===i?'active':'')+'" onclick="choose('+i+')">'+c[1]+' '+c[0]+' ×'+s.seeds[i]+'</button>').join('')+'<button class="'+(tool===10?'active':'')+'" onclick="choose(10)">💧 물주기</button><button class="'+(tool===11?'active':'')+'" onclick="choose(11)">🧺 수확</button></div>'}
 if(tab===1)h='<h2>🏪 씨앗 상점</h2><div class="items">'+crops.map((c,i)=>'<div class="item"><div class="emoji">'+c[1]+'</div><b>'+c[0]+'</b><p class="muted">'+c[4]+'일 성장 · 판매 '+price(i)+'원</p><button onclick="buy('+i+')" '+(s.money<c[2]?'disabled':'')+'>'+c[2]+'원 구매</button></div>').join('')+'</div>';
 if(tab===2)h='<h2>📦 창고 · 출하 시장</h2><p class="muted">오늘 시세 '+Math.round(s.market*100)+'% · 다음 날 가격 변동</p>'+names.map((n,i)=>s.stock[i]?'<div class="row"><span>'+n[1]+' '+n[0]+' ×'+s.stock[i]+' · '+fmt(s.stock[i]*price(i))+'원</span><button onclick="sell('+i+')">판매</button></div>':'').join('')+'<button onclick="sell()" style="margin-top:10px">전량 판매</button>';
@@ -42,6 +45,7 @@ if(tab===2)h+='<h2>📋 오늘의 납품 의뢰</h2><p class="muted">일반 판�
 if(tab===5)h+='<div class="row">완료한 납품 <b>'+(s.delivered||0)+'건</b></div>';
 if(tab===4)h+='<h2>🏡 농장 확장 연구</h2><div class="item"><b>🌱 토양 개선</b><p class="muted">모든 성장 중인 작물을 즉시 1일 성장시킵니다. 1회 사용.</p><button onclick="upgrade(1)" '+(s.fertility||s.money<2500?'disabled':'')+'>2,500원 구매</button><button onclick="fertilize()" '+(!s.fertility?'disabled':'')+'>효과 사용</button></div>';
 if(tab===5)h+='<div class="row">현재 보유 현금 <b>'+fmt(s.money)+'원</b></div><div class="row">현재 재고 평가액 <b>'+fmt(s.stock.reduce((a,n,i)=>a+n*price(i),0))+'원</b></div>';
+if(tab===4){let lv=s.roadLv||0;h+='<h2>🏭 유통 센터</h2><div class="item"><b>출하 가격 보너스 +'+(lv*5)+'%</b><p class="muted">최대 3레벨 · 레벨마다 판매 단가 5% 상승</p><button onclick="invest()" '+(lv>=3||s.money<1500*(lv+1)?'disabled':'')+'>'+(lv>=3?'최대 레벨':fmt(1500*(lv+1))+'원 업그레이드')+'</button></div>'}
 $('panel').innerHTML=h;$('quest').innerHTML='<div class="row"><span>작물 5개 수확하기 · '+Math.min(s.harvest,5)+'/5</span><button onclick="claim()" '+(s.claimed||s.harvest<5?'disabled':'')+'>'+(s.claimed?'보상 완료':'500원 받기')+'</button></div>';draw()}
 const cv=$('map'),ctx=cv.getContext('2d');let hits=[];
 function rect(x,y,w,h,c){ctx.fillStyle=c;ctx.fillRect(x,y,w,h)}
