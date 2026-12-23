@@ -5,7 +5,7 @@
 .version{font-size:10px;color:#a9c9ff;border:1px solid #45618d;border-radius:99px;padding:4px 8px;margin-left:7px}.tabs,.actionrow{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.comparegrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.compareitem{padding:13px;border:1px solid var(--line);border-radius:12px;background:#101a2c}.fav{background:#1b2942;color:#f7d77b;border:1px solid var(--line);border-radius:8px;padding:6px 9px;cursor:pointer}.stock-actions{display:flex;justify-content:space-between;align-items:center;margin-top:12px}@media(max-width:520px){.comparegrid{grid-template-columns:1fr}}</style></head><body><div class="wrap">
 <header><div><div class="brand">PREDIX <span>VISION</span><span class="version">5.0</span></div><div class="sub">AI-ASSISTED MARKET OUTLOOK</div></div><a class="back" href="../">← JW GAME WORLD</a></header>
 <section class="hero"><div class="eyebrow">MARKET INTELLIGENCE / 01</div><h1>내일의 시장을 읽다.</h1><p>관심 기업의 시장 흐름과 예측 시나리오를 한 화면에서 확인하세요.</p></section>
-<div class="notice">실제 종가는 Yahoo Finance 공개 일별 차트 데이터 연결을 시도합니다. 데이터 제공처의 접속 제한이나 지연으로 조회가 실패할 수 있습니다. 예측가는 과거 종가를 이용한 학습형 회귀 모델의 통계 예측이며 투자 신호가 아닙니다.</div>
+<div class="notice"><strong>투자 예측 주의 안내</strong><br>이 앱의 주가 예측은 통계 모델이 과거 주가·거래량 데이터를 분석해 계산한 참고용 추정치입니다. 실제 주가는 예측과 크게 다를 수 있으며, 예측이 항상 맞는 것은 아닙니다. 예상과 다른 결과가 나올 수 있고 원금 손실 가능성도 있으므로 예측 결과만으로 투자 결정을 내리지 마세요. 이 앱은 투자 조언이나 매매 추천을 제공하지 않습니다.<br><br>실제 종가는 Yahoo Finance 공개 일별 차트 데이터 연결을 시도합니다. 데이터 제공처의 접속 제한이나 지연으로 조회가 실패할 수 있습니다.</div>
 <section class="grid">
 <div class="panel metric"><small>분석 대상</small><strong>30 <small>COMPANIES</small></strong><small>상장 30 · 비상장 0</small></div>
 <div class="panel metric"><small>예측 기준</small><strong>1일</strong><small>1일·1주일·1달·1년 거래일 시나리오</small></div>
@@ -16,7 +16,7 @@
 <h2 class="sectiontitle">관심 기업 <span class="muted" id="count">30개</span></h2><section class="stocks" id="stocks"></section><section class="panel" id="comparebox" hidden></section>
 <section class="panel detail" id="detail"><div class="empty">기업 카드를 선택하면 상세 분석이 표시됩니다.</div></section>
 <h2 class="sectiontitle">PREDIX 분석 엔진</h2><section class="twocol"><div class="panel"><h3>분석에 사용할 데이터</h3><p class="muted">최근 5년 가격·거래량에서 수익률, RSI, 변동성, 이동평균을 계산해 릿지 회귀 모델을 학습합니다.</p></div><div class="panel"><h3>예측 결과 검증</h3><p class="muted">예측 당시 기록을 보존하고 다음 거래일 실제 종가와 비교해 방향 적중률과 오차를 계산합니다.</p></div></section>
-<footer class="foot">PREDIX VISION 4.0 · 실제 시세 + 4개 기간 통계 예측<br>시세는 제공처 지연·오류가 있을 수 있습니다. 예측은 과거 가격만 이용한 단순 통계 모델이며 수익을 보장하지 않습니다. 모든 대상은 상장 주식이며, 스페이스X 티커는 SPCX입니다.</footer>
+<footer class="foot">PREDIX VISION 5.0 · 실제 시세 + 4개 기간 통계 예측<br>예측은 과거 주가·거래량을 바탕으로 한 참고용 추정치이며 항상 정확하지 않습니다. 실제 결과와 다를 수 있고 수익을 보장하지 않으며 투자 조언이나 매매 추천이 아닙니다. 시세는 제공처 지연·오류가 있을 수 있습니다. 모든 대상은 상장 주식이며, 스페이스X 티커는 SPCX입니다.</footer>
 </div>
 <script>
 const companies=[
