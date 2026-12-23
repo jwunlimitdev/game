@@ -187,6 +187,7 @@ async function fetchQuote(c){
  forecastLog[c.ticker]=rows.slice(-320);
  save('pv3-forecast-log',forecastLog);
  const result={price:last.close,ts:last.ts,prev:series.length>1?series[series.length-2].close:null,predicted:model.predicted,change:model.change,forecasts,forecastErrors,series:series.slice(-40),currency:c.market==='KR'?'KRW':'USD',method:model.method,samples:model.samples,uncertainty:model.uncertainty,backtest:model.backtest};
+ if(!Number.isFinite(result.predicted)||result.predicted<=0)throw Error('예측 계산값 오류');
  quotes[c.ticker]=result;save('pv3-quotes',quotes);return result;
 }
 function render(){
@@ -252,5 +253,14 @@ $('#search').addEventListener('input',render);$('#market').addEventListener('cha
 document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>{view=x.dataset.view;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===x));render()}));
 $('#refresh').addEventListener('click',()=>{render();if(selected>=0)show(selected)});
 $('#loadAll').addEventListener('click',loadAll);
-quotes=load('pv3-quotes',{});render();show(0);loadOne(0).then(()=>show(0));
+quotes=load('pv3-quotes',{});
+for(const [ticker,q] of Object.entries(quotes)){
+ if(!q||!Number.isFinite(q.price)||q.price<=0||!Number.isFinite(q.predicted)||q.predicted<=0||!q.forecasts||Object.values(q.forecasts).some(f=>f&&(!Number.isFinite(f.predicted)||f.predicted<=0||!Number.isFinite(f.change)||!Number.isFinite(f.uncertainty))))delete quotes[ticker];
+}
+save('pv3-quotes',quotes);
+for(const [ticker,rows] of Object.entries(forecastLog)){
+ if(Array.isArray(rows))forecastLog[ticker]=rows.filter(x=>Number.isFinite(x.predicted)&&x.predicted>0);
+}
+save('pv3-forecast-log',forecastLog);
+render();show(0);loadOne(0).then(()=>show(0));
 </script></body></html>
