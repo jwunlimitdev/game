@@ -16,11 +16,13 @@ def run(entry,h):
     origins=np.arange(25,len(c))
     S=np.array([r[i-19:i+1] for i in origins])
     X=np.array([[r[i],r[i-4:i+1].sum(),r[i-9:i+1].sum(),r[i-19:i+1].sum(),r[i-19:i+1].std()] for i in origins])
-    split=int(len(c)*.8)
+    split=int(len(c)*.6)
+    test_start=int(len(c)*.8)
     tr=np.where(origins+h<split)[0]
-    te=np.where((origins>=split)&(origins+h<len(c)))[0]
+    te=np.where((origins>=split)&(origins+h<test_start))[0]
+    final=np.where((origins>=test_start)&(origins+h<len(c)))[0]
     full=np.where(origins+h<len(c))[0]
-    if len(tr)<80 or len(te)<10: raise ValueError("insufficient chronological holdout")
+    if len(tr)<80 or len(te)<10 or len(final)<10: raise ValueError("insufficient chronological holdout")
     def target(idx): return np.log(c[origins[idx]+h]/c[origins[idx]])
     def fit(idx):
         y=target(idx); models={}
@@ -61,6 +63,12 @@ def run(entry,h):
     total=sum(weights.values()); weights={k:v/total for k,v in weights.items()}
     metrics["앙상블"]=score(sum(weights[k]*v for k,v in preds.items()))
     metrics["현재가 유지"]=score(np.ones_like(actual))
+    testpred=predict(models,final)
+    testactual=np.exp(target(final))
+    def testscore(p): return float(np.mean(np.abs(p-testactual)/testactual)*100)
+    independent={k:testscore(v) for k,v in testpred.items()}
+    independent["앙상블"]=testscore(sum(weights[k]*v for k,v in testpred.items()))
+    independent["현재가 유지"]=testscore(np.ones_like(testactual))
     models=fit(full); latest=predict(models,np.array([len(X)-1]))
     ratios={k:float(v[0]) for k,v in latest.items()}
     ratios["앙상블"]=sum(weights[k]*v for k,v in ratios.items())
@@ -74,7 +82,7 @@ def run(entry,h):
     # Historical-return bootstrap, not a calibrated probability forecast.
     draws=rng.choice(r[-252:],size=(2000,h),replace=True).sum(axis=1)
     risk={"p10":float(np.exp(np.quantile(draws,.1))),"p50":float(np.exp(np.quantile(draws,.5))),"p90":float(np.exp(np.quantile(draws,.9)))}
-    return {"ratios":ratios,"weights":weights,"holdoutMape":metrics,"holdoutCount":len(te),"sourceTs":entry["timestamp"][-1],"regime":regime,"risk":risk,"independentEnsembleTest":False}
+    return {"ratios":ratios,"weights":weights,"holdoutMape":metrics,"holdoutCount":len(te),"sourceTs":entry["timestamp"][-1],"regime":regime,"risk":risk,"independentEnsembleTest":True,"testMape":independent,"testCount":len(final)}
 for ticker,entry in data.get("symbols",{}).items():
     out["symbols"][ticker]={}
     for h in [1,5,21,252]:
