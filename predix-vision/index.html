@@ -215,6 +215,21 @@ function render(){
  document.querySelectorAll('.stock').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('button,label,input'))return;show(+el.dataset.i)}));
  document.querySelectorAll('[data-fav]').forEach(x=>x.addEventListener('click',()=>{const i=+x.dataset.fav;favorites=favorites.includes(i)?favorites.filter(n=>n!==i):[...favorites,i];save('pv2-favorites',favorites);render()}));
 }
+let mlCache=null;
+fetch('./data/ml-forecasts.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{mlCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
+function mlPanel(c,q){
+ const h={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon], m=mlCache?.symbols?.[c.ticker]?.[String(h)];
+ const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
+ const title=document.createElement('h3');title.textContent='AI 모델 비교 · XGBoost / LSTM / 앙상블';section.appendChild(title);
+ const note=document.createElement('p');note.className='muted';section.appendChild(note);
+ if(!m||!q||m.sourceTs!==q.ts){note.textContent='AI 학습 결과가 아직 없거나 최신 시세와 기준일이 다릅니다. GitHub Actions 학습 후 표시됩니다.';return section;}
+ note.textContent='별도 학습 모델 · 과거 20% 구간 검증 · 검증 표본 '+m.holdoutCount+'개 · 오차가 낮을수록 좋음';
+ for(const name of ['XGBoost','LSTM','앙상블','현재가 유지']){
+  const row=document.createElement('p'),ratio=m.ratios?.[name],err=m.holdoutMape?.[name];
+  row.textContent=name+' · '+(ratio?fmt(q.price*ratio,c.market)+' · ':'')+'검증 오차 '+(Number.isFinite(err)?err.toFixed(2)+'%':'—');section.appendChild(row);
+ }
+ const warning=document.createElement('p');warning.className='muted';warning.textContent='앙상블은 두 모델의 동일 비중 평균입니다. 과거 검증 결과는 미래 정확도를 보장하지 않습니다.';section.appendChild(warning);return section;
+}
 function show(i){
  selected=i;const c=companies[i];render();const d=$('#detail');
  if(c.market==='private'){d.innerHTML='<div class="detailhead"><div><span class="symbol">PRIVATE COMPANY · NOT PUBLICLY TRADED</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">비상장</span></div><h3>공개 주가·예측 주가 없음</h3><p class="muted">'+c.reason+'</p>';return;}
@@ -224,6 +239,7 @@ function show(i){
   const note=document.createElement('p');note.className='notice';
   note.textContent='검증 결과 현재가 유지 모델이 선택될 수 있습니다. 보합은 확정된 전망이 아닙니다.';d.appendChild(note);
  }
+ d.appendChild(mlPanel(c,q));
  if(q&&q.series?.length>1){
   const series=q.series,values=series.map(p=>p.close),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1;
   const points=values.map((v,i)=>(10+i*580/(values.length-1)).toFixed(2)+','+(110-(v-lo)*95/span).toFixed(2)).join(' ');
