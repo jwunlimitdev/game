@@ -232,6 +232,20 @@ function mlPanel(c,q){
 }
 let newsCache=null;
 fetch('./data/news.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{newsCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
+// News overlay is a heuristic scenario, not a trained price prediction.
+function newsSignal(c){
+ const items=newsCache?.symbols?.[c.ticker]||[], now=Date.now();
+ const positive=/실적\s*개선|흑자\s*전환|수주|호실적|상향|record profit|beats estimates|earnings beat/gi;
+ const negative=/적자|실적\s*악화|하향|소송|리콜|earnings miss|recall|lawsuit/gi;
+ let score=0,count=0;
+ for(const item of items){
+  const t=Date.parse(item.published), age=(now-t)/86400000;
+  if(!Number.isFinite(t)||age<0||age>7)continue;
+  const title=String(item.title||''),p=(title.match(positive)||[]).length,n=(title.match(negative)||[]).length;
+  if(p||n){score+=(Math.sign(p-n))*Math.exp(-age/3);count++;}
+ }
+ return {score:Math.max(-1,Math.min(1,score/Math.max(2,count))),count};
+}
 function newsPanel(c){
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
  const title=document.createElement('h3');title.textContent='📰 기업 관련 최신 뉴스';section.appendChild(title);
@@ -245,7 +259,7 @@ function newsPanel(c){
   }catch{}
  }
  if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='표시할 뉴스가 없습니다. 자동 수집 상태를 확인하세요.';section.appendChild(p);}
- const p=document.createElement('p');p.className='muted';p.textContent='뉴스는 참고 자료이며 현재 주가 예측 모델의 입력에는 반영되지 않습니다.';section.appendChild(p);return section;
+ const p=document.createElement('p');p.className='muted';p.textContent='뉴스 제목의 키워드만 사용한 별도 시나리오입니다. 실제 영향이나 인과관계는 검증되지 않았습니다.';section.appendChild(p);return section;
 }
 function show(i){
  selected=i;const c=companies[i];render();const d=$('#detail');
@@ -258,6 +272,18 @@ function show(i){
  }
  d.appendChild(mlPanel(c,q));
  d.appendChild(newsPanel(c));
+ if(q&&activeForecast){
+  const sig=newsSignal(c), panel=document.createElement('section');panel.className='panel';panel.style.marginTop='14px';
+  const heading=document.createElement('h3');heading.textContent='뉴스 반영 참고 시나리오';panel.appendChild(heading);
+  const p=document.createElement('p');p.className='muted';panel.appendChild(p);
+  if(!sig.count){p.textContent='최근 7일 내 분류 가능한 뉴스가 없어 뉴스 보정을 적용하지 않았습니다.';}
+  else{
+   const adjustment=sig.score*0.01, estimate=activeForecast.predicted*(1+adjustment);
+   p.textContent='분류 뉴스 '+sig.count+'건 · 제목 키워드 점수 '+sig.score.toFixed(2)+' · 임의 보정 '+(adjustment*100).toFixed(2)+'%';
+   const value=document.createElement('div');value.className='price';value.textContent=fmt(estimate,c.market);panel.appendChild(value);
+  }
+  const warning=document.createElement('p');warning.className='muted';warning.textContent='기존 모델과 별도 표시하는 실험용 값입니다. 제목의 단순 키워드에 최대 ±1%를 적용하며, 학습·검증된 뉴스 효과가 아닙니다. 매매 판단에 사용하지 마세요.';panel.appendChild(warning);d.appendChild(panel);
+ }
  if(q&&q.series?.length>1){
   const series=q.series,values=series.map(p=>p.close),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1;
   const points=values.map((v,i)=>(10+i*580/(values.length-1)).toFixed(2)+','+(110-(v-lo)*95/span).toFixed(2)).join(' ');
