@@ -20,7 +20,7 @@ function update(dt){
 if(mode!=='run')return;
 x+=(tx-x)*Math.min(1,dt*12);flash=Math.max(0,flash-dt);
 sparks=sparks.filter(s=>(s.life-=dt)>0);
-if(battle){battle.attackFlash=Math.max(0,(battle.attackFlash||0)-dt);battle.timer-=dt;if(battle.timer<=0){battle.timer=.22;let hit=Math.max(1,Math.ceil(n*.08));battle.attackFlash=.18;battle.hp-=hit;sparks.push({x:W/2,y:H*.38,life:.3});if(battle.hp<=0){let city=battle.event.type==='city';battle=null;message='전투 승리!';flash=1.1;if(city){end(true);return}}else {let loss=Math.max(1,Math.ceil(battle.hp*.002));n=Math.max(0,n-loss);battle.loss=loss;battle.attackFlash=.2;if(n===0){battle=null;end(false);return}}}return}
+if(battle){battle.attackFlash=Math.max(0,(battle.attackFlash||0)-dt);battle.timer-=dt;if(battle.timer<=0){battle.timer=.22;let dmg=Math.max(1,Math.ceil(n*.08));battle.hp=Math.max(0,battle.hp-dmg);battle.attackFlash=.18;sparks.push({x:W/2,y:H*.38,life:.3});if(battle.hp<=0){let city=battle.event.type==='city';battle=null;message='전투 승리!';flash=1.1;if(city){end(true);return}}else {let loss=Math.max(1,Math.ceil(battle.hp*.05));n=Math.max(0,n-loss);battle.loss=loss;battle.attackFlash=.2;if(n===0){battle=null;end(false);return}}}return}
 d+=dt*6;
 for(let e of events){if(e.done||d<e.z)continue;e.done=true;
 if(e.type==='gate'){let left=x<0,v=left?e.a:e.b,op=left?e.opA:e.opB,old=n;n=op==='×'?Math.min(9999,n*v):op==='−'?Math.max(1,n-v):Math.min(9999,n+v);message=old+' '+op+' '+v+' = '+n;flash=1.2}
@@ -56,12 +56,10 @@ let px=W/2+x*W*.39,py=H*.82,t=Math.min(W/17,34);
 for(let i=0;i<Math.min(n,120);i++){let a=px+(i%8-3.5)*t*.8,b=py-Math.floor(i/8)*t*.65;if(a>4&&a<W-4)soldier(a,b,t)}
 soldier(px,py+10,t*1.35);txt('♛ '+n,px,py-t*2.1,22,'#ffe08a');
 if(battle&&mode==='run'){
-let bx=W/2,by=H*.47,sz=Math.min(W*.22,115);
-soldier(bx,by,sz,true);
-g.fillStyle='#45495f';g.fillRect(bx-sz*.46,by-sz*.8,sz*.92,sz*.3);
-g.fillStyle='#f3cc69';g.fillRect(bx-sz*.28,by-sz*1.3,sz*.56,sz*.12);
+let bx=W/2,by=H*.47,sz=Math.min(W*.22,115),et=sz*.36;
+for(let i=0;i<Math.min(battle.hp,24);i++)soldier(bx+(i%6-2.5)*et*.9,by+Math.floor(i/6)*et*.45,et,true);
 if(battle.attackFlash>0){let px=W/2+x*W*.39,py=H*.82;for(let j=0;j<12;j++){let p=1-battle.attackFlash/.2,ax=bx+(j%4-1.5)*sz*.18,ay=by-sz*.65,ex=px+(j%4-1.5)*t,ey=py-t;let xx=ax+(ex-ax)*p,yy=ay+(ey-ay)*p;g.strokeStyle='#ff5749';g.lineWidth=3;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx+(ax-ex)*.12,yy+(ay-ey)*.12);g.stroke()}txt('병사 -'+battle.loss,px,py-t*2.5,20,'#ff7777')}let bw=W*.42;g.fillStyle='#502b35';g.fillRect(bx-bw/2,by-sz*1.65,bw,12);g.fillStyle='#f64d42';g.fillRect(bx-bw/2,by-sz*1.65,bw*Math.max(0,battle.hp/battle.max),12);
-txt('보스 '+battle.hp+' / '+battle.max,bx,by-sz*1.75,Math.min(22,W/18));
+txt('적 병사 '+battle.hp+' / '+battle.max,bx,by-sz*1.75,Math.min(22,W/18));
 for(let j=0;j<Math.min(n,28);j++){let p=(performance.now()/380+j*.137)%1,ax=px+(j%7-3)*t*.7,ay=py-t,ex=bx+(j%5-2)*sz*.12,ey=by-sz*.6;let xx=ax+(ex-ax)*p,yy=ay+(ey-ay)*p;g.strokeStyle='#ffe67b';g.lineWidth=3;g.beginPath();g.moveTo(xx,yy);g.lineTo(xx-(ex-ax)*.09,yy-(ey-ay)*.09);g.stroke()}
 }
 for(const s of sparks){g.globalAlpha=Math.max(0,s.life/.3);g.fillStyle='#ffe67b';g.beginPath();g.arc(s.x,s.y,6+(.3-s.life)*40,0,7);g.fill()}g.globalAlpha=1;
