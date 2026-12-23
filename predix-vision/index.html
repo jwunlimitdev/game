@@ -134,7 +134,7 @@ function show(i){
  forecastBtn.addEventListener('click',async()=>{
   if(busy)return;
   busy=true;forecastBtn.disabled=true;forecastBtn.textContent='데이터 분석 중…';status.textContent='최신 시세를 불러오고 과거 데이터로 모델을 다시 학습하고 있어요.';
-  try{await fetchQuote(c);status.textContent='예측 완료 · 실제 종가와 예측 종가를 확인하세요.';render();show(i);}
+  try{await fetchQuote(c);render();show(i);$('#forecastStatus').textContent='예측 완료 · 최신 실제 종가와 예측 종가를 확인하세요.';}
   catch(e){status.textContent='예측 실패: '+(e&&e.message?e.message:'시세 데이터에 연결할 수 없습니다. 잠시 후 다시 시도하세요.');forecastBtn.disabled=false;forecastBtn.textContent='다시 예측하기';}
   finally{busy=false;}
  });
