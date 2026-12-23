@@ -98,19 +98,24 @@ function updateValidation(c,series){
  forecastLog[c.ticker]=rows;
 }
 async function fetchChartJson(ticker){
- const target='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(ticker)+'?range=5y&interval=1d';
+ const path='/v8/finance/chart/'+encodeURIComponent(ticker)+'?range=5y&interval=1d';
+ const target='https://query1.finance.yahoo.com'+path;
+ const target2='https://query2.finance.yahoo.com'+path;
  const encoded=encodeURIComponent(target);
  const attempts=[
-  {url:target,kind:'json'},
-  {url:'https://corsproxy.io/?url='+encoded,kind:'json'},
-  {url:'https://api.allorigins.win/raw?url='+encoded,kind:'json'},
-  {url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(target),kind:'json'},
-  {url:'https://cors.isomorphic-git.org/'+target,kind:'json'}
+  {url:target,kind:'json',label:'Yahoo 기본 서버'},
+  {url:target2,kind:'json',label:'Yahoo 보조 서버'},
+  {url:'https://corsproxy.io/?url='+encoded,kind:'json',label:'CORS Proxy'},
+  {url:'https://api.allorigins.win/raw?url='+encoded,kind:'json',label:'AllOrigins'},
+  {url:'https://api.allorigins.win/get?url='+encoded,kind:'json',label:'AllOrigins 대체 경로'},
+  {url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(target),kind:'json',label:'CodeTabs'},
+  {url:'https://cors.isomorphic-git.org/'+target,kind:'json',label:'Isomorphic CORS'},
+  {url:'https://corsproxy.net/?url='+encoded,kind:'json',label:'CORSProxy 대체 서버'}
  ];
  const failures=[];
  for(const attempt of attempts){
   try{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),7000);
    let response;
    try{response=await fetch(attempt.url,{signal:controller.signal,cache:'no-store'});}
    finally{clearTimeout(timer);}
@@ -123,10 +128,10 @@ async function fetchChartJson(ticker){
    if(json&&json.chart&&json.chart.error)throw Error(json.chart.error.description||'시세 제공처 오류');
    throw Error('주가 데이터가 포함되지 않은 응답');
   }catch(err){
-   failures.push(err?.name==='AbortError'?'시간 초과':err?.message||'연결 실패');
+   failures.push(attempt.label+': '+(err?.name==='AbortError'?'시간 초과':err?.message||'연결 실패'));
   }
  }
- throw Error('모든 주가 데이터 연결 경로가 차단됐어요. 브라우저의 CORS/네트워크 제한일 수 있어요. ('+failures.join(' / ')+')');
+ throw Error('추가한 주가 데이터 연결 경로까지 모두 실패했어요. 브라우저·네트워크의 CORS 제한 또는 제공처 장애일 수 있어요. ('+failures.join(' / ')+')');
 }
 async function fetchQuote(c){
  const json=await fetchChartJson(c.ticker);
