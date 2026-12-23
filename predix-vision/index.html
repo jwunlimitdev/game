@@ -190,11 +190,20 @@ async function fetchChartJson(ticker){
  throw Error('추가한 주가 데이터 연결 경로까지 모두 실패했어요. 브라우저·네트워크의 CORS 제한 또는 제공처 장애일 수 있어요. ('+failures.join(' / ')+')');
 }
 async function fetchQuote(c){
+ await mlReady;
  const json=await fetchChartJson(c.ticker);
  const res=json.chart&&json.chart.result&&json.chart.result[0];if(!res)throw Error(json.chart?.error?.description||'가격 데이터 없음');
  const ts=res.timestamp||[],cl=res.indicators?.quote?.[0]?.close||[],vol=res.indicators?.quote?.[0]?.volume||[],series=ts.map((t,i)=>({ts:t,close:cl[i],volume:vol[i]||0})).filter(x=>Number.isFinite(x.close));
  if(series.length<100)throw Error('학습 데이터 부족: 수집된 거래일 '+series.length+'개 (최소 100개 필요)');
- const closes=series.map(x=>x.close),volumes=series.map(x=>x.volume),last=series[series.length-1],forecasts={},forecastErrors={};for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){try{forecasts[h.id]=makeForecast(closes,volumes,h.days)}catch(err){forecasts[h.id]=null;forecastErrors[h.id]=err.message||'해당 기간 학습 데이터 부족'}}const model=forecasts['1d'];if(!model)throw Error(forecastErrors['1d']||'1일 예측을 계산할 수 없습니다.');
+ const closes=series.map(x=>x.close),volumes=series.map(x=>x.volume),last=series[series.length-1],forecasts={},forecastErrors={};for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){try{forecasts[h.id]=makeForecast(closes,volumes,h.days)}catch(err){forecasts[h.id]=null;forecastErrors[h.id]=err.message||'해당 기간 학습 데이터 부족'}}// Use trained ensemble only when its source candle matches the quote.
+ for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){
+  const m=mlCache?.symbols?.[c.ticker]?.[String(h.days)],ratio=m?.ratios?.['앙상블'];
+  if(m?.sourceTs===last.ts&&Number.isFinite(ratio)&&ratio>0&&m.independentEnsembleTest){
+   const base=forecasts[h.id];
+   forecasts[h.id]={...base,predicted:last.close*ratio,change:(ratio-1)*100,method:'학습 AI 앙상블 · 독립 테스트 완료',modelName:'AI 앙상블',factor:null,trendWeight:0,samples:m.testCount,uncertainty:null,backtest:base?.backtest||null};
+  }
+ }
+ const model=forecasts['1d'];if(!model)throw Error(forecastErrors['1d']||'1일 예측을 계산할 수 없습니다.');
  updateValidation(c,series);const rows=forecastLog[c.ticker]||[];
  for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){
   const f=forecasts[h.id];
@@ -216,7 +225,7 @@ function render(){
  document.querySelectorAll('[data-fav]').forEach(x=>x.addEventListener('click',()=>{const i=+x.dataset.fav;favorites=favorites.includes(i)?favorites.filter(n=>n!==i):[...favorites,i];save('pv2-favorites',favorites);render()}));
 }
 let mlCache=null;
-fetch('./data/ml-forecasts.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{mlCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
+const mlReady=fetch('./data/ml-forecasts.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{mlCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
 function mlPanel(c,q){
  const h={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon],m=mlCache?.symbols?.[c.ticker]?.[String(h)];
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
