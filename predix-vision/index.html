@@ -218,17 +218,20 @@ function render(){
 let mlCache=null;
 fetch('./data/ml-forecasts.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{mlCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
 function mlPanel(c,q){
- const h={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon], m=mlCache?.symbols?.[c.ticker]?.[String(h)];
+ const h={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon],m=mlCache?.symbols?.[c.ticker]?.[String(h)];
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
- const title=document.createElement('h3');title.textContent='AI 모델 비교 · XGBoost / LSTM / 앙상블';section.appendChild(title);
- const note=document.createElement('p');note.className='muted';section.appendChild(note);
- if(!m||!q||m.sourceTs!==q.ts){note.textContent='AI 학습 결과가 아직 없거나 최신 시세와 기준일이 다릅니다. GitHub Actions 학습 후 표시됩니다.';return section;}
- note.textContent='별도 학습 모델 · 과거 20% 구간 검증 · 검증 표본 '+m.holdoutCount+'개 · 오차가 낮을수록 좋음';
- for(const name of ['XGBoost','LSTM','앙상블','현재가 유지']){
-  const row=document.createElement('p'),ratio=m.ratios?.[name],err=m.holdoutMape?.[name];
-  row.textContent=name+' · '+(ratio?fmt(q.price*ratio,c.market)+' · ':'')+'검증 오차 '+(Number.isFinite(err)?err.toFixed(2)+'%':'—');section.appendChild(row);
+ const add=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;section.appendChild(el);};
+ add('h3','AI 모델 비교 · 6.1');
+ if(!m||!q||m.sourceTs!==q.ts){add('p','최신 학습 결과가 없거나 시세 기준일이 다릅니다. 자동 학습 후 확인하세요.');return section;}
+ add('p','검증 표본 '+m.holdoutCount+'개 · 오차가 낮을수록 좋습니다.');
+ for(const name of ['XGBoost','LightGBM','LSTM','Transformer','앙상블','현재가 유지']){
+  const ratio=m.ratios?.[name],err=m.holdoutMape?.[name],weight=m.weights?.[name];
+  add('p',name+' · '+(Number.isFinite(ratio)?fmt(q.price*ratio,c.market)+' · ':'')+'오차 '+(Number.isFinite(err)?err.toFixed(2)+'%':'—')+(Number.isFinite(weight)?' · 가중치 '+(weight*100).toFixed(1)+'%':''));
  }
- const warning=document.createElement('p');warning.className='muted';warning.textContent='앙상블은 두 모델의 동일 비중 평균입니다. 과거 검증 결과는 미래 정확도를 보장하지 않습니다.';section.appendChild(warning);return section;
+ if(m.regime)add('p','HMM 시장 상태: '+m.regime);
+ if(m.risk)add('p','Monte Carlo 시나리오 (10~90백분위): '+fmt(q.price*m.risk.p10,c.market)+' ~ '+fmt(q.price*m.risk.p90,c.market)+' · 과거 수익률 재표집 기반, 보장 아님');
+ add('p','앙상블 가중치는 검증 구간 오차로 계산합니다. 앙상블 오차는 같은 구간에서 측정해 독립 검증이 아닙니다. 기술적 지표는 모델 입력에 사용합니다.');
+ return section;
 }
 let newsCache=null;
 fetch('./data/news.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{newsCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
