@@ -1,6 +1,10 @@
 name: Refresh PREDIX VISION market data
 
 on:
+  push:
+    paths:
+      - 'scripts/update_predix_market_data.py'
+      - '.github/workflows/predix-market-data.yml'
   workflow_dispatch:
   schedule:
     - cron: "30 23 * * 1-5"
