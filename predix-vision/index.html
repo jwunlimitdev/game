@@ -230,7 +230,12 @@ function mlPanel(c,q){
  }
  if(m.regime)add('p','HMM 시장 상태: '+m.regime);
  if(m.risk)add('p','Monte Carlo 시나리오 (10~90백분위): '+fmt(q.price*m.risk.p10,c.market)+' ~ '+fmt(q.price*m.risk.p90,c.market)+' · 과거 수익률 재표집 기반, 보장 아님');
- add('p','앙상블 가중치는 검증 구간 오차로 계산합니다. 앙상블 오차는 같은 구간에서 측정해 독립 검증이 아닙니다. 기술적 지표는 모델 입력에 사용합니다.');
+ if(m.independentEnsembleTest&&m.testMape){
+  add('h3','독립 테스트 결과');
+  add('p','미사용 테스트 표본 '+m.testCount+'개 · 가중치 결정 후 평가');
+  for(const [name,err] of Object.entries(m.testMape))add('p',name+' · 테스트 오차 '+err.toFixed(2)+'%');
+ }else add('p','독립 테스트 결과 미확인');
+ add('p','가중치는 검증 구간에서 결정합니다. 과거 성능은 미래 정확도를 보장하지 않습니다.');
  return section;
 }
 let newsCache=null;
@@ -266,16 +271,22 @@ function validateNews(c,q){
  }
  return {count:returns.length,mean:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:0,message:returns.length<30?'표본 부족: 뉴스 효과를 판단할 수 없습니다. 최소 30개 거래일 관찰과 별도 검증이 필요합니다.':'관찰 표본 확보. 뉴스 미반영 기준 모델과의 별도 시계열 검증이 필요합니다.'};
 }
+let sentimentCache=null;
+fetch('./data/news-sentiment.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{sentimentCache=v;if(v&&selected>=0)show(selected);}).catch(()=>{});
 function newsPanel(c){
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
  const title=document.createElement('h3');title.textContent='📰 기업 관련 최신 뉴스';section.appendChild(title);
+ const ai=document.createElement('p');ai.className='muted';
+ const rows=sentimentCache?.symbols?.[c.ticker];
+ ai.textContent=rows?'AI 감성 분석 · '+rows.filter(x=>x.label).length+'건 · '+sentimentCache.model+' (주가 영향 미검증)':'AI 감성 분석 결과 대기 중';
+ section.appendChild(ai);
  const note=document.createElement('p');note.className='muted';section.appendChild(note);
  const items=newsCache?.symbols?.[c.ticker]||[];
  note.textContent=newsCache?'최근 7일 검색 결과 · 수집 시각 '+new Date(newsCache.generatedAt).toLocaleString('ko-KR'):'뉴스 수집 결과 대기 중';
  for(const item of items){
   try{const url=new URL(item.url);if(url.protocol!=='https:')continue;
    const row=document.createElement('p'),a=document.createElement('a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.style.color='#a8c2ff';a.textContent=item.title;row.appendChild(a);
-   const meta=document.createElement('small');meta.className='muted';meta.textContent=' · '+(item.source||'')+' · '+(item.published||'');row.appendChild(meta);section.appendChild(row);
+   const meta=document.createElement('small');meta.className='muted';const sentiment=rows?.find(x=>x.title===item.title&&x.published===item.published);meta.textContent=(sentiment?.label?' · AI '+sentiment.label+' ('+(sentiment.confidence*100).toFixed(0)+'%)':'')+' · '+(item.source||'')+' · '+(item.published||'');row.appendChild(meta);section.appendChild(row);
   }catch{}
  }
  if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='표시할 뉴스가 없습니다. 자동 수집 상태를 확인하세요.';section.appendChild(p);}
