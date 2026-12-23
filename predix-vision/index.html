@@ -246,6 +246,23 @@ function newsSignal(c){
  }
  return {score:Math.max(-1,Math.min(1,score/Math.max(2,count))),count};
 }
+// 뉴스가 공개된 뒤 처음 시작하는 거래일의 종가 수익률을 관찰한다.
+// 일봉 타임스탬프는 거래 시작 시각이므로 같은 날 종가를 사전 정보로 사용하지 않는다.
+function validateNews(c,q){
+ const items=newsCache?.symbols?.[c.ticker]||[];
+ const series=(q.series||[]).filter(x=>Number.isFinite(x.ts)&&Number.isFinite(x.close)&&x.close>0).slice().sort((a,b)=>a.ts-b.ts);
+ if(!items.length||series.length<2)return {count:0,message:'뉴스 또는 과거 거래일 데이터가 부족합니다.'};
+ const returns=[],used=new Set();
+ for(const item of items){
+  const t=Date.parse(item.published);
+  if(!Number.isFinite(t))continue;
+  const k=series.findIndex(x=>x.ts*1000>t);
+  if(k<1||used.has(k))continue;
+  used.add(k);
+  returns.push((series[k].close/series[k-1].close-1)*100);
+ }
+ return {count:returns.length,mean:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:0,message:returns.length<30?'표본 부족: 뉴스 효과를 판단할 수 없습니다. 최소 30개 거래일 관찰과 별도 검증이 필요합니다.':'관찰 표본 확보. 뉴스 미반영 기준 모델과의 별도 시계열 검증이 필요합니다.'};
+}
 function newsPanel(c){
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
  const title=document.createElement('h3');title.textContent='📰 기업 관련 최신 뉴스';section.appendChild(title);
@@ -273,16 +290,17 @@ function show(i){
  d.appendChild(mlPanel(c,q));
  d.appendChild(newsPanel(c));
  if(q&&activeForecast){
-  const sig=newsSignal(c), panel=document.createElement('section');panel.className='panel';panel.style.marginTop='14px';
-  const heading=document.createElement('h3');heading.textContent='뉴스 반영 참고 시나리오';panel.appendChild(heading);
+  const panel=document.createElement('section');panel.className='panel';panel.style.marginTop='14px';
+  const heading=document.createElement('h3');heading.textContent='뉴스 영향력 검증 · 6.1';panel.appendChild(heading);
   const p=document.createElement('p');p.className='muted';panel.appendChild(p);
-  if(!sig.count){p.textContent='최근 7일 내 분류 가능한 뉴스가 없어 뉴스 보정을 적용하지 않았습니다.';}
-  else{
-   const adjustment=sig.score*0.01, estimate=activeForecast.predicted*(1+adjustment);
-   p.textContent='분류 뉴스 '+sig.count+'건 · 제목 키워드 점수 '+sig.score.toFixed(2)+' · 임의 보정 '+(adjustment*100).toFixed(2)+'%';
-   const value=document.createElement('div');value.className='price';value.textContent=fmt(estimate,c.market);panel.appendChild(value);
+  const result=validateNews(c,q);
+  p.textContent=result.message;
+  const status=document.createElement('p');status.textContent='최종 예측: 뉴스 미반영 (검증 전)';panel.appendChild(status);
+  if(result.count){
+   const detail=document.createElement('p');detail.className='muted';
+   detail.textContent='뉴스 후 첫 거래일 평균 수익률: '+result.mean.toFixed(2)+'% · 표본 '+result.count+'개. 단순 관찰이며 인과관계나 예측력을 뜻하지 않습니다.';panel.appendChild(detail);
   }
-  const warning=document.createElement('p');warning.className='muted';warning.textContent='기존 모델과 별도 표시하는 실험용 값입니다. 제목의 단순 키워드에 최대 ±1%를 적용하며, 학습·검증된 뉴스 효과가 아닙니다. 매매 판단에 사용하지 마세요.';panel.appendChild(warning);d.appendChild(panel);
+  d.appendChild(panel);
  }
  if(q&&q.series?.length>1){
   const series=q.series,values=series.map(p=>p.close),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1;
