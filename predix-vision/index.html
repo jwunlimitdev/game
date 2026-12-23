@@ -230,6 +230,23 @@ function mlPanel(c,q){
  }
  const warning=document.createElement('p');warning.className='muted';warning.textContent='앙상블은 두 모델의 동일 비중 평균입니다. 과거 검증 결과는 미래 정확도를 보장하지 않습니다.';section.appendChild(warning);return section;
 }
+let newsCache=null;
+fetch('./data/news.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{newsCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
+function newsPanel(c){
+ const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
+ const title=document.createElement('h3');title.textContent='📰 기업 관련 최신 뉴스';section.appendChild(title);
+ const note=document.createElement('p');note.className='muted';section.appendChild(note);
+ const items=newsCache?.symbols?.[c.ticker]||[];
+ note.textContent=newsCache?'최근 7일 검색 결과 · 수집 시각 '+new Date(newsCache.generatedAt).toLocaleString('ko-KR'):'뉴스 수집 결과 대기 중';
+ for(const item of items){
+  try{const url=new URL(item.url);if(url.protocol!=='https:')continue;
+   const row=document.createElement('p'),a=document.createElement('a');a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';a.style.color='#a8c2ff';a.textContent=item.title;row.appendChild(a);
+   const meta=document.createElement('small');meta.className='muted';meta.textContent=' · '+(item.source||'')+' · '+(item.published||'');row.appendChild(meta);section.appendChild(row);
+  }catch{}
+ }
+ if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='표시할 뉴스가 없습니다. 자동 수집 상태를 확인하세요.';section.appendChild(p);}
+ const p=document.createElement('p');p.className='muted';p.textContent='뉴스는 참고 자료이며 현재 주가 예측 모델의 입력에는 반영되지 않습니다.';section.appendChild(p);return section;
+}
 function show(i){
  selected=i;const c=companies[i];render();const d=$('#detail');
  if(c.market==='private'){d.innerHTML='<div class="detailhead"><div><span class="symbol">PRIVATE COMPANY · NOT PUBLICLY TRADED</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">비상장</span></div><h3>공개 주가·예측 주가 없음</h3><p class="muted">'+c.reason+'</p>';return;}
@@ -240,6 +257,7 @@ function show(i){
   note.textContent='검증 결과 현재가 유지 모델이 선택될 수 있습니다. 보합은 확정된 전망이 아닙니다.';d.appendChild(note);
  }
  d.appendChild(mlPanel(c,q));
+ d.appendChild(newsPanel(c));
  if(q&&q.series?.length>1){
   const series=q.series,values=series.map(p=>p.close),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1;
   const points=values.map((v,i)=>(10+i*580/(values.length-1)).toFixed(2)+','+(110-(v-lo)*95/span).toFixed(2)).join(' ');
