@@ -18,7 +18,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
-      - run: pip install numpy xgboost tensorflow-cpu
+      - run: pip install numpy xgboost tensorflow-cpu lightgbm hmmlearn
       - run: python predix-vision/train_models.py
         env:
           TF_CPP_MIN_LOG_LEVEL: '2'
