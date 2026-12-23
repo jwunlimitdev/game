@@ -20,57 +20,37 @@
 </div>
 <script>
 const companies=[
-{name:'삼성전자',ticker:'005930.KS',market:'KR',sector:'반도체·전자',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 메모리 가격, 반도체 수요, 환율과 공시를 확인해야 합니다.'},
-{name:'SK하이닉스',ticker:'000660.KS',market:'KR',sector:'AI 메모리·반도체',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. HBM 수요, 메모리 가격, 공급 전망을 확인해야 합니다.'},
-{name:'현대차',ticker:'005380.KS',market:'KR',sector:'자동차',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 판매량, 환율, 관세와 실적 발표를 확인해야 합니다.'},
-{name:'테슬라',ticker:'TSLA',market:'US',sector:'전기차·에너지',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 인도량, 마진, 자율주행 관련 공시와 뉴스를 확인해야 합니다.'},
-{name:'스페이스X',ticker:'비상장',market:'private',sector:'우주·항공',price:'비상장',change:'공개 주가 없음',prob:null,reason:'비상장 기업이므로 공개 거래소의 일일 주가 예측은 제공하지 않습니다. 기업가치 관련 보도와 공식 발표만 추적합니다.'},
-{name:'애플',ticker:'AAPL',market:'US',sector:'전자기기·서비스',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 아이폰 수요, 서비스 매출, 공급망과 실적을 확인해야 합니다.'},
-{name:'엔비디아',ticker:'NVDA',market:'US',sector:'AI 반도체',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 데이터센터 수요, 제품 공급, 수출 규제와 실적을 확인해야 합니다.'},
-{name:'마이크로소프트',ticker:'MSFT',market:'US',sector:'클라우드·소프트웨어',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. Azure 성장률, AI 투자비와 실적을 확인해야 합니다.'},
-{name:'아마존',ticker:'AMZN',market:'US',sector:'전자상거래·클라우드',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. AWS 성장률, 소매 마진, 물류 투자와 실적을 확인해야 합니다.'},
-{name:'구글(알파벳)',ticker:'GOOGL',market:'US',sector:'검색·AI·클라우드',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 검색광고, 클라우드, AI 경쟁과 규제 이슈를 확인해야 합니다.'},
-{name:'메타',ticker:'META',market:'US',sector:'SNS·디지털 광고·AI',price:'—',change:'—',prob:50,reason:'실시간 시세 연결 전입니다. 광고 성장, AI 인프라 투자와 규제 이슈를 확인해야 합니다.'}
-],
-{name:'LG전자',ticker:'066570.KS',market:'KR',sector:'가전·전자',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'삼성SDI',ticker:'006400.KS',market:'KR',sector:'배터리',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'한화에어로스페이스',ticker:'012450.KS',market:'KR',sector:'항공우주·방산',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'HD현대중공업',ticker:'329180.KS',market:'KR',sector:'조선',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'두산에너빌리티',ticker:'034020.KS',market:'KR',sector:'에너지·발전',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'KB금융',ticker:'105560.KS',market:'KR',sector:'금융',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'신한지주',ticker:'055550.KS',market:'KR',sector:'금융',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'SK텔레콤',ticker:'017670.KS',market:'KR',sector:'통신',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'KT',ticker:'030200.KS',market:'KR',sector:'통신',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'삼성물산',ticker:'028260.KS',market:'KR',sector:'건설·상사',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'브로드컴',ticker:'AVGO',market:'US',sector:'반도체·인프라 소프트웨어',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'AMD',ticker:'AMD',market:'US',sector:'반도체',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'TSMC',ticker:'TSM',market:'US',sector:'반도체 파운드리',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'버크셔 해서웨이 B',ticker:'BRK-B',market:'US',sector:'투자·금융',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'JP모건',ticker:'JPM',market:'US',sector:'금융',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'월마트',ticker:'WMT',market:'US',sector:'유통',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'넷플릭스',ticker:'NFLX',market:'US',sector:'온라인 콘텐츠',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'오라클',ticker:'ORCL',market:'US',sector:'소프트웨어·클라우드',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
-],
-{name:'퀄컴',ticker:'QCOM',market:'US',sector:'반도체·통신',price:'시세 대기',change:'',prob:null,reason:'가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다.'}
+{name:"삼성전자",ticker:"005930.KS",market:"KR",sector:"반도체·전자",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"SK하이닉스",ticker:"000660.KS",market:"KR",sector:"AI 메모리·반도체",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"현대차",ticker:"005380.KS",market:"KR",sector:"자동차",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"테슬라",ticker:"TSLA",market:"US",sector:"전기차·에너지",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"스페이스X",ticker:"비상장",market:"private",sector:"우주·항공",price:'비상장',change:'공개 주가 없음',prob:null,reason:"비상장 기업이므로 공개 거래소 주가와 일일 예측은 제공하지 않습니다. 기업가치 관련 공식 발표와 신뢰할 수 있는 보도만 추적합니다."},
+{name:"애플",ticker:"AAPL",market:"US",sector:"전자기기·서비스",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"엔비디아",ticker:"NVDA",market:"US",sector:"AI 반도체",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"마이크로소프트",ticker:"MSFT",market:"US",sector:"클라우드·소프트웨어",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"아마존",ticker:"AMZN",market:"US",sector:"전자상거래·클라우드",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"구글(알파벳)",ticker:"GOOGL",market:"US",sector:"검색·AI·클라우드",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"메타",ticker:"META",market:"US",sector:"SNS·디지털 광고·AI",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"LG전자",ticker:"066570.KS",market:"KR",sector:"가전·전자",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"삼성SDI",ticker:"006400.KS",market:"KR",sector:"배터리",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"한화에어로스페이스",ticker:"012450.KS",market:"KR",sector:"항공우주·방산",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"HD현대중공업",ticker:"329180.KS",market:"KR",sector:"조선",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"두산에너빌리티",ticker:"034020.KS",market:"KR",sector:"에너지·발전",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"KB금융",ticker:"105560.KS",market:"KR",sector:"금융",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"신한지주",ticker:"055550.KS",market:"KR",sector:"금융",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"SK텔레콤",ticker:"017670.KS",market:"KR",sector:"통신",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"KT",ticker:"030200.KS",market:"KR",sector:"통신",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"삼성물산",ticker:"028260.KS",market:"KR",sector:"건설·상사",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"브로드컴",ticker:"AVGO",market:"US",sector:"반도체·인프라 소프트웨어",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"AMD",ticker:"AMD",market:"US",sector:"반도체",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"TSMC",ticker:"TSM",market:"US",sector:"반도체 파운드리",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"버크셔 해서웨이 B",ticker:"BRK-B",market:"US",sector:"투자·금융",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"JP모건",ticker:"JPM",market:"US",sector:"금융",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"월마트",ticker:"WMT",market:"US",sector:"유통",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"넷플릭스",ticker:"NFLX",market:"US",sector:"온라인 콘텐츠",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"오라클",ticker:"ORCL",market:"US",sector:"소프트웨어·클라우드",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."},
+{name:"퀄컴",ticker:"QCOM",market:"US",sector:"반도체·통신",price:'시세 대기',change:'',prob:null,reason:"가격 흐름과 거래량을 바탕으로 한 통계적 참고 예측을 계산합니다. 실적·공시·뉴스는 별도로 확인해야 합니다."}
 ];
-
 const $=s=>document.querySelector(s);
 let selected=0,view='all',quotes={},busy=false;
 const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
