@@ -85,35 +85,31 @@ function trainModel(samples){
 function modelValue(m,x){return m.coef[0]+x.reduce((z,v,j)=>z+m.coef[j+1]*(v-m.means[j])/m.scales[j],0)}
 // Walk-forward calibration: only use outcomes already observable at prediction time.
 function makeForecast(closes,volumes,horizon=1){
- const samples=[];for(let i=21;i<closes.length-horizon;i++)samples.push({x:featuresAt(closes,volumes,i),y:closes[i+horizon]/closes[i]-1});
- if(samples.length<45)throw Error('학습 데이터 부족: '+horizon+'거래일 예측에 필요한 과거 데이터가 부족합니다.');
- const limits={1:5,5:12,21:25,252:60},limit=(limits[horizon]||Math.min(80,5*Math.sqrt(horizon)))/100;
+ const samples=[];for(let i=21;i<closes.length-horizon;i++)samples.push({x:featuresAt(closes,volumes,i),y:closes[i+horizon]/closes[i]-1,drift:closes[i]/closes[i-20]-1});
+ if(samples.length<45)throw Error('학습 데이터 부족');
+ const limit=({1:5,5:12,21:25,252:60}[horizon]||60)/100;
  const clip=v=>Math.max(-limit,Math.min(limit,v));
+ const candidates=[{name:'현재가 유지',w:0,d:0},{name:'회귀 25%',w:.25,d:0},{name:'회귀 50%',w:.5,d:0},{name:'회귀 100%',w:1,d:0},{name:'추세 혼합',w:.5,d:.1},{name:'완만한 추세',w:0,d:.1}];
+ const predict=(z,c)=>clip(z.raw*c.w+z.d*z.drift*Math.min(horizon/20,3));
  const first=Math.max(45+horizon-1,samples.length-100),history=[];
- const factors=[0,.25,.5,.75,1];
- function chooseFactor(known){
-  if(known.length<20)return .25;
-  // Prefer a smaller forecast unless the larger one improves absolute error.
-  let best=0,bestLoss=Infinity;
-  for(const f of factors){
-   const loss=known.reduce((sum,z)=>sum+Math.abs(clip(z.raw*f)-z.y),0)/known.length;
-   if(loss<bestLoss-1e-9){bestLoss=loss;best=f;}
-  }
+ function select(known){
+  if(known.length<20)return candidates[0];
+  let best=candidates[0],loss=Infinity;
+  for(const c of candidates){const score=known.reduce((sum,z)=>sum+Math.abs(predict(z,c)-z.y),0)/known.length;if(score<loss-1e-9){loss=score;best=c;}}
   return best;
  }
  for(let i=first;i<samples.length;i++){
-  const known=history.filter(z=>z.i+horizon<=i);
-  const factor=chooseFactor(known);
-  const raw=modelValue(trainModel(samples.slice(0,i-horizon+1)),samples[i].x);
-  history.push({i,raw,y:samples[i].y,pred:clip(raw*factor)});
+  const c=select(history.filter(z=>z.i+horizon<=i));
+  const z={i,raw:modelValue(trainModel(samples.slice(0,i-horizon+1)),samples[i].x),drift:samples[i].drift,y:samples[i].y};
+  z.pred=predict(z,c);history.push(z);
  }
  const model=trainModel(samples),raw=modelValue(model,featuresAt(closes,volumes,closes.length-1));
- const factor=chooseFactor(history.filter(z=>z.i+horizon<=samples.length-1+horizon));
- const change=clip(raw*factor);
+ const c=select(history.filter(z=>z.i+horizon<=samples.length-1+horizon));
+ const drift=closes[closes.length-1]/closes[closes.length-21]-1,change=predict({raw,drift},c);
  const mae=fn=>history.length?history.reduce((sum,z)=>sum+Math.abs(fn(z)-z.y),0)/history.length*100:0;
  const errors=history.map(z=>Math.abs(z.pred-z.y)).sort((a,b)=>a-b);
  const uncertainty=errors.length?errors[Math.min(errors.length-1,Math.floor(errors.length*.8))]*100:null;
- return {predicted:closes[closes.length-1]*(1+change),change:change*100,horizon,rawChange:raw*100,method:'릿지 회귀 · 순차 검증 기반 보정 · 수익률 · RSI · 이동평균 · 거래량',samples:samples.length,uncertainty,factor,backtest:{count:history.length,mae:mae(z=>z.pred),baselineMae:mae(()=>0),direction:history.length?history.filter(z=>(z.pred>=0)===(z.y>=0)).length/history.length*100:0}};
+ return {predicted:closes[closes.length-1]*(1+change),change:change*100,horizon,rawChange:raw*100,factor:c.w,modelName:c.name,method:'순차 검증 · 회귀 및 추세 후보 비교',samples:samples.length,uncertainty,backtest:{count:history.length,mae:mae(z=>z.pred),baselineMae:mae(()=>0),direction:history.length?history.filter(z=>(z.pred>0)===(z.y>0)).length/history.length*100:0}};
 }
 function updateValidation(c,series){
  const rows=forecastLog[c.ticker]||[];
@@ -206,10 +202,10 @@ function show(i){
  selected=i;const c=companies[i];render();const d=$('#detail');
  if(c.market==='private'){d.innerHTML='<div class="detailhead"><div><span class="symbol">PRIVATE COMPANY · NOT PUBLICLY TRADED</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">비상장</span></div><h3>공개 주가·예측 주가 없음</h3><p class="muted">'+c.reason+'</p>';return;}
  const q=quotes[c.ticker],activeForecast=q?q.forecasts?.[selectedHorizon]:null,forecastError=q?.forecastErrors?.[selectedHorizon],rows=(forecastLog[c.ticker]||[]).filter(x=>x.actual!=null&&(x.horizon||1)===({ '1d':1,'1w':5,'1m':21,'1y':252 }[selectedHorizon]||1)),mae=rows.length?rows.reduce((a,x)=>a+x.errorPct,0)/rows.length:null,hit=rows.length?rows.filter(x=>x.directionCorrect).length/rows.length*100:null;
- d.innerHTML='<div class="detailhead"><div><span class="symbol">'+c.ticker+' · '+(c.market==='KR'?'한국 시장':'미국 시장')+'</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">'+(q?'실제 종가 조회됨':'시세 조회 대기')+'</span></div><div class="actionrow"><button type="button" id="runForecast">선택 기업 예측하기</button><span id="forecastStatus" class="muted">버튼을 누르면 저장된 최신 일별 데이터로 예측합니다.</span></div><div class="tabs horizon-tabs">'+[{id:"1d",label:"1일"},{id:"1w",label:"1주일"},{id:"1m",label:"1달"},{id:"1y",label:"1년"}].map(h=>'<button type="button" class="tab '+(selectedHorizon===h.id?'active':'')+'" data-horizon="'+h.id+'">'+h.label+'</button>').join('')+'</div><div class="muted">거래일 기준: 1일 · 1주일 5일 · 1달 21일 · 1년 252일</div><div class="twocol"><div><div class="muted">최근 실제 종가</div><div class="price">'+(q?fmt(q.price,c.market):'—')+'</div><div class="mini">'+(q?'기준일 '+dateFmt(q.ts):'전체 실제 시세 조회를 눌러주세요')+'</div></div><div><div class="muted">예측 종가 · '+({ "1d":"1일","1w":"1주일","1m":"1달","1y":"1년"}[selectedHorizon]||"1일")+'</div><div class="price">'+(activeForecast?fmt(activeForecast.predicted,c.market):'해당 기간 예측 불가')+'</div><div class="mini">'+(activeForecast?(activeForecast.change>=0?'+':'')+activeForecast.change.toFixed(2)+'% 예상 변화':(forecastError||'시세 조회 후 표시'))+'</div></div></div><div class="notice">'+(activeForecast?'학습 모델: '+activeForecast.method+' · 보정계수 '+(activeForecast.factor==null?'—':activeForecast.factor.toFixed(2))+' · 학습 표본 '+(activeForecast.samples||'—')+'개 · 과거 검증 절대오차 80백분위 '+(activeForecast.uncertainty==null?'—':activeForecast.uncertainty.toFixed(2))+'%':(forecastError||'시세 제공처에서 데이터를 불러오면 모델이 학습됩니다.'))+'</div>'+(activeForecast&&activeForecast.backtest?'<h3>과거 구간 모의 검증</h3><div class="twocol"><div class="panel"><div class="muted">모델 평균 절대 오차</div><div class="price">'+activeForecast.backtest.mae.toFixed(2)+'%</div></div><div class="panel"><div class="muted">변화 없음 기준 오차</div><div class="price">'+activeForecast.backtest.baselineMae.toFixed(2)+'%</div></div></div><p class="muted">검증 '+activeForecast.backtest.count+'회 · 방향 적중률 '+activeForecast.backtest.direction.toFixed(1)+'% · 해당 기간 예측의 과거 모의 검증 결과입니다.</p>':'')+'<h3>실제값 vs 예측값 검증</h3><div class="twocol"><div class="panel"><div class="muted">검증 완료 예측 수</div><div class="price">'+rows.length+'</div></div><div class="panel"><div class="muted">평균 절대 오차(MAPE 근사)</div><div class="price">'+(mae==null?'—':mae.toFixed(2)+'%')+'</div></div></div><p class="muted">방향 적중률: '+(hit==null?'아직 검증 데이터 없음':hit.toFixed(1)+'%')+' · 선택한 기간의 거래일이 지난 뒤 실제 종가로 자동 채점합니다.</p><h3>최근 예측 기록</h3><div class="mini">'+(rows.slice(-5).reverse().map(x=>dateFmt(x.sourceTs)+' 예측 '+fmt(x.predicted,c.market)+' / 실제 '+fmt(x.actual,c.market)+' / 오차 '+x.errorPct.toFixed(2)+'%').join('<br>')||'아직 비교 가능한 기록이 없습니다.')+'</div>';
+ d.innerHTML='<div class="detailhead"><div><span class="symbol">'+c.ticker+' · '+(c.market==='KR'?'한국 시장':'미국 시장')+'</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">'+(q?'실제 종가 조회됨':'시세 조회 대기')+'</span></div><div class="actionrow"><button type="button" id="runForecast">선택 기업 예측하기</button><span id="forecastStatus" class="muted">버튼을 누르면 저장된 최신 일별 데이터로 예측합니다.</span></div><div class="tabs horizon-tabs">'+[{id:"1d",label:"1일"},{id:"1w",label:"1주일"},{id:"1m",label:"1달"},{id:"1y",label:"1년"}].map(h=>'<button type="button" class="tab '+(selectedHorizon===h.id?'active':'')+'" data-horizon="'+h.id+'">'+h.label+'</button>').join('')+'</div><div class="muted">거래일 기준: 1일 · 1주일 5일 · 1달 21일 · 1년 252일</div><div class="twocol"><div><div class="muted">최근 실제 종가</div><div class="price">'+(q?fmt(q.price,c.market):'—')+'</div><div class="mini">'+(q?'기준일 '+dateFmt(q.ts):'전체 실제 시세 조회를 눌러주세요')+'</div></div><div><div class="muted">예측 종가 · '+({ "1d":"1일","1w":"1주일","1m":"1달","1y":"1년"}[selectedHorizon]||"1일")+'</div><div class="price">'+(activeForecast?fmt(activeForecast.predicted,c.market):'해당 기간 예측 불가')+'</div><div class="mini">'+(activeForecast?(activeForecast.change>=0?'+':'')+activeForecast.change.toFixed(2)+'% 예상 변화':(forecastError||'시세 조회 후 표시'))+'</div></div></div><div class="notice">'+(activeForecast?'학습 모델: '+activeForecast.method+' · 선택 모델 '+(activeForecast.modelName||'이전 분석')+' · 보정계수 '+(activeForecast.factor==null?'—':activeForecast.factor.toFixed(2))+' · 학습 표본 '+(activeForecast.samples||'—')+'개 · 과거 검증 절대오차 80백분위 '+(activeForecast.uncertainty==null?'—':activeForecast.uncertainty.toFixed(2))+'%':(forecastError||'시세 제공처에서 데이터를 불러오면 모델이 학습됩니다.'))+'</div>'+(activeForecast&&activeForecast.backtest?'<h3>과거 구간 모의 검증</h3><div class="twocol"><div class="panel"><div class="muted">모델 평균 절대 오차</div><div class="price">'+activeForecast.backtest.mae.toFixed(2)+'%</div></div><div class="panel"><div class="muted">변화 없음 기준 오차</div><div class="price">'+activeForecast.backtest.baselineMae.toFixed(2)+'%</div></div></div><p class="muted">검증 '+activeForecast.backtest.count+'회 · 방향 적중률 '+activeForecast.backtest.direction.toFixed(1)+'% · 해당 기간 예측의 과거 모의 검증 결과입니다.</p>':'')+'<h3>실제값 vs 예측값 검증</h3><div class="twocol"><div class="panel"><div class="muted">검증 완료 예측 수</div><div class="price">'+rows.length+'</div></div><div class="panel"><div class="muted">평균 절대 오차(MAPE 근사)</div><div class="price">'+(mae==null?'—':mae.toFixed(2)+'%')+'</div></div></div><p class="muted">방향 적중률: '+(hit==null?'아직 검증 데이터 없음':hit.toFixed(1)+'%')+' · 선택한 기간의 거래일이 지난 뒤 실제 종가로 자동 채점합니다.</p><h3>최근 예측 기록</h3><div class="mini">'+(rows.slice(-5).reverse().map(x=>dateFmt(x.sourceTs)+' 예측 '+fmt(x.predicted,c.market)+' / 실제 '+fmt(x.actual,c.market)+' / 오차 '+x.errorPct.toFixed(2)+'%').join('<br>')||'아직 비교 가능한 기록이 없습니다.')+'</div>';
  if(activeForecast && activeForecast.factor===0){
   const note=document.createElement('p');note.className='notice';
-  note.textContent='검증 결과: 과거 구간에서 모델보다 현재가 유지 기준의 평균 오차가 작거나 같아 보정값이 0이 되었습니다. 보합 예측은 주가가 반드시 그대로라는 뜻이 아닙니다.';d.appendChild(note);
+  note.textContent='검증 결과 현재가 유지 모델이 선택될 수 있습니다. 보합은 확정된 전망이 아닙니다.';d.appendChild(note);
  }
  if(q&&q.series?.length>1){
   const series=q.series,values=series.map(p=>p.close),lo=Math.min(...values),hi=Math.max(...values),span=hi-lo||1;
