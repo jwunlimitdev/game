@@ -1,50 +1,80 @@
-"""Train optional XGBoost and LSTM models on cached daily closes."""
+"""Chronological holdout forecasts. Missing models are reported, not fabricated."""
 import json, pathlib, math
 import numpy as np
 from xgboost import XGBRegressor
 from tensorflow import keras
+from lightgbm import LGBMRegressor
+from hmmlearn.hmm import GaussianHMM
 root=pathlib.Path("predix-vision/data")
 data=json.loads((root/"market-data.json").read_text())
-out={"schema":1,"sourceGeneratedAt":data.get("generatedAt"),"symbols":{},"errors":{}}
+out={"schema":2,"sourceGeneratedAt":data.get("generatedAt"),"symbols":{},"errors":{}}
 keras.utils.set_random_seed(42)
 def run(entry,h):
-    c=np.array([v for v in entry["close"] if v is not None],dtype=float)
-    if len(c)<h+150 or np.any(c<=0): raise ValueError("insufficient data")
-    # Each feature uses only information available at the origin.
+    c=np.array(entry["close"],dtype=float)
+    if len(c)<h+180 or not np.all(np.isfinite(c)) or np.any(c<=0): raise ValueError("insufficient clean data")
     r=np.diff(np.log(c),prepend=np.log(c[0]))
-    X=[]; S=[]; Y=[]; origins=[]
-    for i in range(25,len(c)):
-        w=r[i-19:i+1]
-        X.append([r[i],r[i-4:i+1].sum(),r[i-9:i+1].sum(),w.sum(),w.std()])
-        S.append(w[:,None])
-        origins.append(i)
-    X=np.array(X); S=np.array(S); origins=np.array(origins)
-    n=len(c); train=np.where(origins+h<n)[0]
-    # Fixed chronological holdout, purged at the boundary.
-    split=int(n*0.8)
-    tr=np.where(origins+h<split)[0]; te=np.where((origins>=split)&(origins+h<n))[0]
-    if len(tr)<60 or len(te)<5: raise ValueError("insufficient holdout")
+    origins=np.arange(25,len(c))
+    S=np.array([r[i-19:i+1] for i in origins])
+    X=np.array([[r[i],r[i-4:i+1].sum(),r[i-9:i+1].sum(),r[i-19:i+1].sum(),r[i-19:i+1].std()] for i in origins])
+    split=int(len(c)*.8)
+    tr=np.where(origins+h<split)[0]
+    te=np.where((origins>=split)&(origins+h<len(c)))[0]
+    full=np.where(origins+h<len(c))[0]
+    if len(tr)<80 or len(te)<10: raise ValueError("insufficient chronological holdout")
+    def target(idx): return np.log(c[origins[idx]+h]/c[origins[idx]])
     def fit(idx):
-        y=np.log(c[origins[idx]+h]/c[origins[idx]])
-        xgb=XGBRegressor(n_estimators=80,max_depth=2,learning_rate=.04,subsample=.8,n_jobs=2,objective="reg:squarederror",random_state=42)
-        xgb.fit(X[idx],y)
+        y=target(idx); models={}
+        for name,model in [
+            ("XGBoost",XGBRegressor(n_estimators=80,max_depth=2,learning_rate=.04,n_jobs=2,objective="reg:squarederror",random_state=42)),
+            ("LightGBM",LGBMRegressor(n_estimators=80,num_leaves=7,learning_rate=.04,verbosity=-1,n_jobs=2,random_state=42))]:
+            model.fit(X[idx],y); models[name]=model
         scale=max(float(np.std(S[idx])),1e-6)
-        model=keras.Sequential([keras.layers.Input(shape=(20,1)),keras.layers.LSTM(8),keras.layers.Dense(1)])
-        model.compile(optimizer="adam",loss="mse")
-        model.fit(S[idx]/scale,y,epochs=8,batch_size=32,shuffle=False,verbose=0)
-        return xgb,model,scale
+        for name in ["LSTM","Transformer"]:
+            inp=keras.layers.Input(shape=(20,1))
+            if name=="LSTM": z=keras.layers.LSTM(8)(inp)
+            else:
+                z=keras.layers.Dense(16)(inp)
+                pos=np.arange(20)[:,None]/np.power(10000,np.arange(16)[None,:]/16)
+                z=z+keras.ops.convert_to_tensor(np.sin(pos).astype("float32"))
+                att=keras.layers.MultiHeadAttention(num_heads=2,key_dim=8)(z,z)
+                z=keras.layers.LayerNormalization()(z+att)
+                z=keras.layers.GlobalAveragePooling1D()(z)
+            model=keras.Model(inp,keras.layers.Dense(1)(z))
+            model.compile(optimizer="adam",loss="mse")
+            model.fit(S[idx,:,None]/scale,y,epochs=8,batch_size=32,shuffle=False,verbose=0)
+            models[name]=(model,scale)
+        return models
     def predict(models,idx):
-        x,m,s=models
-        a=x.predict(X[idx]); b=m.predict(S[idx]/s,verbose=0).reshape(-1)
-        return np.clip(a,-1,1),np.clip(b,-1,1)
-    models=fit(tr); a,b=predict(models,te)
-    actual=c[origins[te]+h]/c[origins[te]]
-    pa=np.exp(a); pb=np.exp(b); pe=(pa+pb)/2
+        result={}
+        for name,m in models.items():
+            if isinstance(m,tuple):
+                model,scale=m; a=model.predict(S[idx,:,None]/scale,verbose=0).reshape(-1)
+            else: a=m.predict(X[idx])
+            result[name]=np.exp(np.clip(a,-1,1))
+        return result
+    models=fit(tr); preds=predict(models,te)
+    actual=np.exp(target(te))
     def score(p): return float(np.mean(np.abs(p-actual)/actual)*100)
-    metrics={"XGBoost":score(pa),"LSTM":score(pb),"앙상블":score(pe),"현재가 유지":score(np.ones_like(actual))}
-    models=fit(train); a,b=predict(models,np.array([len(X)-1]))
-    pa=float(np.exp(a[0])); pb=float(np.exp(b[0]))
-    return {"ratios":{"XGBoost":pa,"LSTM":pb,"앙상블":(pa+pb)/2},"holdoutMape":metrics,"holdoutCount":len(te),"sourceTs":entry["timestamp"][-1]}
+    metrics={k:score(v) for k,v in preds.items()}
+    # Weights are estimated on holdout; ensemble score on this same set is not independent.
+    weights={k:1/max(v,.1) for k,v in metrics.items()}
+    total=sum(weights.values()); weights={k:v/total for k,v in weights.items()}
+    metrics["앙상블"]=score(sum(weights[k]*v for k,v in preds.items()))
+    metrics["현재가 유지"]=score(np.ones_like(actual))
+    models=fit(full); latest=predict(models,np.array([len(X)-1]))
+    ratios={k:float(v[0]) for k,v in latest.items()}
+    ratios["앙상블"]=sum(weights[k]*v for k,v in ratios.items())
+    # HMM is descriptive, fitted only on observed returns; not a price forecast.
+    hmm=GaussianHMM(n_components=3,n_iter=60,random_state=42,min_covar=1e-5)
+    hmm.fit(r[-min(len(r),500):,None])
+    state=int(hmm.predict(r[-min(len(r),500):,None])[-1])
+    means=hmm.means_.reshape(-1); rank=int(np.argsort(np.argsort(means))[state])
+    regime=["상대적 약세","중립","상대적 강세"][rank]
+    rng=np.random.default_rng(42)
+    # Historical-return bootstrap, not a calibrated probability forecast.
+    draws=rng.choice(r[-252:],size=(2000,h),replace=True).sum(axis=1)
+    risk={"p10":float(np.exp(np.quantile(draws,.1))),"p50":float(np.exp(np.quantile(draws,.5))),"p90":float(np.exp(np.quantile(draws,.9)))}
+    return {"ratios":ratios,"weights":weights,"holdoutMape":metrics,"holdoutCount":len(te),"sourceTs":entry["timestamp"][-1],"regime":regime,"risk":risk,"independentEnsembleTest":False}
 for ticker,entry in data.get("symbols",{}).items():
     out["symbols"][ticker]={}
     for h in [1,5,21,252]:
