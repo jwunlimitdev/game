@@ -99,25 +99,34 @@ function updateValidation(c,series){
 }
 async function fetchChartJson(ticker){
  const target='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(ticker)+'?range=2y&interval=1d';
+ const encoded=encodeURIComponent(target);
  const attempts=[
-  {url:target,label:'Yahoo 직접 연결'},
-  {url:'https://api.allorigins.win/raw?url='+encodeURIComponent(target),label:'보조 데이터 연결'}
+  {url:target,kind:'json'},
+  {url:'https://corsproxy.io/?url='+encoded,kind:'json'},
+  {url:'https://api.allorigins.win/raw?url='+encoded,kind:'json'},
+  {url:'https://api.codetabs.com/v1/proxy?quest='+encodeURIComponent(target),kind:'json'},
+  {url:'https://cors.isomorphic-git.org/'+target,kind:'json'}
  ];
- let lastError=null;
+ const failures=[];
  for(const attempt of attempts){
   try{
-   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
    let response;
-   try{response=await fetch(attempt.url,{headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});}
+   try{response=await fetch(attempt.url,{signal:controller.signal,cache:'no-store'});}
    finally{clearTimeout(timer);}
    if(!response.ok)throw Error('HTTP '+response.status);
-   const json=await response.json();
-   if(json&&json.contents&&typeof json.contents==='string')return JSON.parse(json.contents);
-   if(json&&json.chart)return json;
-   throw Error('응답에 주가 데이터가 없습니다.');
-  }catch(err){lastError=err;}
+   const text=await response.text();
+   let json;
+   try{json=JSON.parse(text);}catch{throw Error('JSON 형식이 아닌 응답');}
+   if(json&&json.contents&&typeof json.contents==='string')json=JSON.parse(json.contents);
+   if(json&&json.chart&&json.chart.result&&json.chart.result[0])return json;
+   if(json&&json.chart&&json.chart.error)throw Error(json.chart.error.description||'시세 제공처 오류');
+   throw Error('주가 데이터가 포함되지 않은 응답');
+  }catch(err){
+   failures.push(err?.name==='AbortError'?'시간 초과':err?.message||'연결 실패');
+  }
  }
- throw Error('주가 데이터 연결 실패: '+(lastError?.name==='AbortError'?'응답 시간 초과':lastError?.message||'네트워크 또는 제공처 제한')+'. 잠시 후 다시 시도해 주세요.');
+ throw Error('모든 주가 데이터 연결 경로가 차단됐어요. 브라우저의 CORS/네트워크 제한일 수 있어요. ('+failures.join(' / ')+')');
 }
 async function fetchQuote(c){
  const json=await fetchChartJson(c.ticker);
