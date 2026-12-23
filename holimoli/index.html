@@ -1726,7 +1726,11 @@ function answer(btn,n){
  $('next').classList.remove('hidden');
  update();
 }
-function next(){i++;if(i<qs.length)show();else finish()}
+function next(){
+ if(i>=qs.length)return;
+ $('next').classList.add('hidden');
+ i++;if(i<qs.length)show();else finish();
+}
 function finish(){
  totalCorrect+=ok;store.set('totalCorrect',totalCorrect);
  markStudiedToday();
@@ -1879,21 +1883,27 @@ function gradeSpeak(correct,said){
  $('next').classList.remove('hidden');
 }
 function selfGrade(correct){
- if(spkResolved)return;
+ if(spkResolved||!qs[i]||qs[i].type!=='speak')return;
  if(correct){
-  spkResolved=true;ok++;xp+=10;addDailyXp(10);store.set('xp',xp);soundCorrect();
-  $('spkFeedback').textContent='✅ 좋아요!';
+  spkResolved=true;
+  const answeredIndex=i;
+  $('spkFeedback').textContent='✅ 정답! 다음 문제로 넘어갑니다.';
   $('micBtn').disabled=true;
   $('spkFallback').classList.add('hidden');
+  $('next').textContent=i===qs.length-1?'결과 보기 →':'다음 문제 →';
+  $('next').classList.remove('hidden');
+  ok++;xp+=10;
+  addDailyXp(10);store.set('xp',xp);soundCorrect();
+  $('bar').style.width=((i+1)/qs.length*100)+'%';
+  setTimeout(()=>{
+   if(i===answeredIndex&&spkResolved&&!$('lesson').classList.contains('hidden'))next();
+  },700);
+  update();
  }else{
   soundWrong();
   $('spkFeedback').textContent='🔁 다시 듣고 한 번 더 연습해봐요.';
-  $('micBtn').disabled=false; // 다시 마이크로 시도하거나 이 버튼들로 다시 채점할 수 있어요
+  $('micBtn').disabled=false;
  }
- update();
- $('bar').style.width=((i+1)/qs.length*100)+'%';
- $('next').textContent=i===qs.length-1?'결과 보기 →':'다음 문제 →';
- $('next').classList.remove('hidden');
 }
 
 if(store.get('seenBadges',null)===null)store.set('seenBadges',JSON.stringify(unlockedIds()));
