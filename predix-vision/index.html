@@ -85,31 +85,46 @@ function trainModel(samples){
 function modelValue(m,x){return m.coef[0]+x.reduce((z,v,j)=>z+m.coef[j+1]*(v-m.means[j])/m.scales[j],0)}
 // Walk-forward calibration: only use outcomes already observable at prediction time.
 function makeForecast(closes,volumes,horizon=1){
- const samples=[];for(let i=21;i<closes.length-horizon;i++)samples.push({x:featuresAt(closes,volumes,i),y:closes[i+horizon]/closes[i]-1,drift:closes[i]/closes[i-20]-1});
+ const samples=[];
+ for(let i=21;i<closes.length-horizon;i++){
+  const x=featuresAt(closes,volumes,i),y=closes[i+horizon]/closes[i]-1;
+  if(x.every(Number.isFinite)&&Number.isFinite(y))samples.push({i,x,y});
+ }
  if(samples.length<45)throw Error('학습 데이터 부족');
  const limit=({1:5,5:12,21:25,252:60}[horizon]||60)/100;
  const clip=v=>Math.max(-limit,Math.min(limit,v));
- const candidates=[{name:'현재가 유지',w:0,d:0},{name:'회귀 25%',w:.25,d:0},{name:'회귀 50%',w:.5,d:0},{name:'회귀 100%',w:1,d:0},{name:'추세 혼합',w:.5,d:.1},{name:'완만한 추세',w:0,d:.1}];
- const predict=(z,c)=>clip(z.raw*c.w+c.d*z.drift*Math.min(horizon/20,3));
- const first=Math.max(45+horizon-1,samples.length-100),history=[];
+ const candidates=[
+  {name:'현재가 유지',w:0,t:0},
+  {name:'회귀 25%',w:.25,t:0},{name:'회귀 50%',w:.5,t:0},{name:'회귀 100%',w:1,t:0},
+  {name:'추세 혼합',w:.5,t:.1},{name:'완만한 추세',w:0,t:.1},
+  {name:'평균회귀 혼합',w:.5,t:-.1},{name:'평균회귀',w:0,t:-.1}
+ ];
+ const predict=(z,c)=>clip(z.raw*c.w+c.t*z.drift*Math.min(horizon/20,3));
+ const first=Math.max(45+horizon-1,samples.length-150),history=[];
  function select(known){
   if(known.length<20)return candidates[0];
   let best=candidates[0],loss=Infinity;
-  for(const c of candidates){const score=known.reduce((sum,z)=>sum+Math.abs(predict(z,c)-z.y),0)/known.length;if(score<loss-1e-9){loss=score;best=c;}}
+  for(const c of candidates){
+   const score=known.reduce((sum,z)=>sum+Math.abs(predict(z,c)-z.y),0)/known.length;
+   if(score<loss-1e-9){loss=score;best=c;}
+  }
   return best;
  }
  for(let i=first;i<samples.length;i++){
-  const c=select(history.filter(z=>z.i+horizon<=i));
-  const z={i,raw:modelValue(trainModel(samples.slice(0,i-horizon+1)),samples[i].x),drift:samples[i].drift,y:samples[i].y};
-  z.pred=predict(z,c);history.push(z);
+  const current=samples[i],known=history.filter(z=>z.i+horizon<=current.i);
+  const c=select(known),train=samples.filter(z=>z.i+horizon<=current.i);
+  if(train.length<40)continue;
+  const z={i:current.i,raw:modelValue(trainModel(train),current.x),drift:current.x[3],y:current.y};
+  z.pred=predict(z,c);if(Number.isFinite(z.pred))history.push(z);
  }
  const model=trainModel(samples),raw=modelValue(model,featuresAt(closes,volumes,closes.length-1));
- const c=select(history.filter(z=>z.i+horizon<=samples.length-1+horizon));
+ const c=select(history.filter(z=>z.i+horizon<=closes.length-1));
  const drift=closes[closes.length-1]/closes[closes.length-21]-1,change=predict({raw,drift},c);
+ if(!Number.isFinite(change))throw Error('유효하지 않은 예측 계산값');
  const mae=fn=>history.length?history.reduce((sum,z)=>sum+Math.abs(fn(z)-z.y),0)/history.length*100:0;
  const errors=history.map(z=>Math.abs(z.pred-z.y)).sort((a,b)=>a-b);
- const uncertainty=errors.length?errors[Math.min(errors.length-1,Math.floor(errors.length*.8))]*100:null;
- return {predicted:closes[closes.length-1]*(1+change),change:change*100,horizon,rawChange:raw*100,factor:c.w,modelName:c.name,method:'순차 검증 · 회귀 및 추세 후보 비교',samples:samples.length,uncertainty,backtest:{count:history.length,mae:mae(z=>z.pred),baselineMae:mae(()=>0),direction:history.length?history.filter(z=>(z.pred>0)===(z.y>0)).length/history.length*100:0}};
+ const uncertainty=errors.length?errors[Math.min(errors.length-1,Math.floor(errors.length*.8))]*100:0;
+ return {predicted:closes[closes.length-1]*(1+change),change:change*100,horizon,rawChange:raw*100,factor:c.w,modelName:c.name,method:'순차 검증 · 회귀·추세·평균회귀 후보 비교',samples:samples.length,uncertainty,backtest:{count:history.length,mae:mae(z=>z.pred),baselineMae:mae(()=>0),direction:history.length?history.filter(z=>Math.sign(z.pred)===Math.sign(z.y)).length/history.length*100:0}};
 }
 function updateValidation(c,series){
  const rows=forecastLog[c.ticker]||[];
