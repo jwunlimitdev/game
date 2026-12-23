@@ -1,6 +1,10 @@
 name: PREDIX ML models
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/predix-ml.yml'
+      - 'predix-vision/train_models.py'
   schedule:
     - cron: '15 23 * * 1-5'
 permissions:
