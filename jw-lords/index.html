@@ -7,10 +7,10 @@ function store(){try{localStorage.setItem('jw-lords',JSON.stringify(save))}catch
 let W,H,mode='menu',x=0,tx=0,d=0,n=5,events=[],drag=false,last=0,flash=0,message='',reward=0;
 function resize(){W=innerWidth;H=innerHeight;let r=Math.min(devicePixelRatio||1,2);c.width=W*r;c.height=H*r;g.setTransform(r,0,0,r,0,0)}onresize=resize;resize();
 function panel(title,body,buttons){o.classList.remove('hide');o.innerHTML='<h1>'+title+'</h1><p>'+body+'</p>';for(const [name,fn] of buttons){let b=document.createElement('button');b.textContent=name;b.onclick=fn;o.appendChild(b)}}
-function menu(){mode='menu';panel('JW LORDS','고난도 ×8 · 좌우로 드래그해 게이트 선택 · 골드 '+save.gold,[['모험 시작',start],['왕국 관리',town],['게임 목록',()=>location.href='../']])}
+function menu(){mode='menu';panel('JW LORDS','도전 난이도 ×2 · 좌우로 드래그해 게이트 선택 · 골드 '+save.gold,[['모험 시작',start],['왕국 관리',town],['게임 목록',()=>location.href='../']])}
 function town(){mode='town';panel('나의 왕국','성 Lv.'+save.castle+' · 골드 '+save.gold+' · 영웅 '+save.heroes,[['성 강화 '+(50*save.castle)+'G',()=>buy('castle',50*save.castle)],['병사 훈련 '+(30*(save.train+1))+'G',()=>buy('train',30*(save.train+1))],['영웅 모집 100G',()=>buy('heroes',100)],['모험 출발',start],['뒤로',menu]])}
 function buy(k,cost){if(save.gold<cost){alert('골드가 부족해요');return}save.gold-=cost;save[k]++;store();town()}
-function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;battle=null;sparks=[];for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%2===0?'×':'+',opB:i%3===0?'−':(i%2===0?'+':'×'),done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:Math.ceil((5+i+save.level)*8),done:false})}for(let j=0;j<6;j++)events.push({z:12+j*2,type:'pickup',done:false});events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:Math.ceil((25+save.level*5)*8),done:false})}
+function start(){mode='run';o.classList.add('hide');x=tx=d=0;n=5+save.train*2+save.heroes*3;events=[];flash=0;battle=null;sparks=[];for(let i=1;i<=12;i++){events.push({z:i*10,type:'gate',a:2+i%4,b:3+Math.floor(i/2),opA:i%2===0?'×':'+',opB:i%3===0?'−':(i%2===0?'+':'×'),done:false});if(i%3===0)events.push({z:i*10+5,type:'contest',need:Math.ceil((5+i+save.level)*2),done:false})}for(let j=0;j<6;j++)events.push({z:12+j*2,type:'pickup',done:false});events.push({z:128,type:'bonus',need:0,done:false});events.sort((a,b)=>a.z-b.z);events.push({z:135,type:'city',need:Math.ceil((25+save.level*5)*2),done:false})}
 function end(win){mode='end';if(win){reward=100+save.level*20;save.gold+=reward;save.level++;store()}panel(win?'도시 점령!':'다시 도전',win?'보상 +'+reward+'G':'병사를 더 모아 보세요',[['다음 모험',start],['왕국 관리',town],['메뉴',menu]])}
 function move(e){tx=Math.max(-.85,Math.min(.85,(e.clientX/W-.5)*2))}
 c.onpointerdown=e=>{if(mode==='run'){drag=true;c.setPointerCapture(e.pointerId);move(e)}};c.onpointermove=e=>{if(drag)move(e)};c.onpointerup=c.onpointercancel=()=>drag=false;
@@ -19,12 +19,12 @@ let battle=null, sparks=[];
 function update(dt){
 if(mode!=='run')return;
 x+=(tx-x)*Math.min(1,dt*12);flash=Math.max(0,flash-dt);
-if(battle){battle.timer-=dt;if(battle.timer<=0){battle.timer=.22;let hit=Math.max(1,Math.ceil(n*.08));battle.hp-=hit;sparks.push({x:W/2,y:H*.38,life:.3});if(battle.hp<=0){let city=battle.event.type==='city';battle=null;message='전투 승리!';flash=1.1;if(city){end(true);return}}else if(Math.random()<.85){n=Math.max(0,n-Math.max(1,Math.ceil(battle.hp*.004)));if(n===0){battle=null;end(false);return}}}return}
+if(battle){battle.timer-=dt;if(battle.timer<=0){battle.timer=.22;let hit=Math.max(1,Math.ceil(n*.08));battle.hp-=hit;sparks.push({x:W/2,y:H*.38,life:.3});if(battle.hp<=0){let city=battle.event.type==='city';battle=null;message='전투 승리!';flash=1.1;if(city){end(true);return}}else if(Math.random()<.85){n=Math.max(0,n-Math.max(1,Math.ceil(battle.hp*.002)));if(n===0){battle=null;end(false);return}}}return}
 d+=dt*6;
 for(let e of events){if(e.done||d<e.z)continue;e.done=true;
 if(e.type==='gate'){let left=x<0,v=left?e.a:e.b,op=left?e.opA:e.opB,old=n;n=op==='×'?Math.min(9999,n*v):op==='−'?Math.max(1,n-v):Math.min(9999,n+v);message=old+' '+op+' '+v+' = '+n;flash=1.2}
 else if(e.type==='pickup'){if(x<0){n++;message='+1 병사';flash=.5}}else if(e.type==='bonus'){n+=10;message='보너스! +10';flash=1}
-else{battle={event:e,hp:e.need,max:e.need,timer:.15};message='전투 시작!';flash=.7;return}
+else{let hp=Math.min(e.need,Math.max(3,n*3));battle={event:e,hp,max:hp,timer:.15};message='전투 시작!';flash=.7;return}
 }}
 function poly(p,color){g.fillStyle=color;g.beginPath();p.forEach((v,i)=>i?g.lineTo(...v):g.moveTo(...v));g.closePath();g.fill()}
 function txt(t,x,y,s,col='white'){g.font='bold '+s+'px system-ui';g.textAlign='center';g.lineWidth=3;g.strokeStyle='#263345';g.strokeText(t,x,y);g.fillStyle=col;g.fillText(t,x,y)}
