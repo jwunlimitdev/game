@@ -97,12 +97,33 @@ function updateValidation(c,series){
  for(const row of rows){if(row.actual==null){const later=series.find(x=>x.ts>row.sourceTs);if(later){row.actual=later.close;row.actualTs=later.ts;row.errorPct=Math.abs((later.close-row.predicted)/later.close)*100;row.directionCorrect=(row.predicted>=row.sourceClose)===(later.close>=row.sourceClose);}}}
  forecastLog[c.ticker]=rows;
 }
+async function fetchChartJson(ticker){
+ const target='https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(ticker)+'?range=2y&interval=1d';
+ const attempts=[
+  {url:target,label:'Yahoo 직접 연결'},
+  {url:'https://api.allorigins.win/raw?url='+encodeURIComponent(target),label:'보조 데이터 연결'}
+ ];
+ let lastError=null;
+ for(const attempt of attempts){
+  try{
+   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+   let response;
+   try{response=await fetch(attempt.url,{headers:{Accept:'application/json'},signal:controller.signal,cache:'no-store'});}
+   finally{clearTimeout(timer);}
+   if(!response.ok)throw Error('HTTP '+response.status);
+   const json=await response.json();
+   if(json&&json.contents&&typeof json.contents==='string')return JSON.parse(json.contents);
+   if(json&&json.chart)return json;
+   throw Error('응답에 주가 데이터가 없습니다.');
+  }catch(err){lastError=err;}
+ }
+ throw Error('주가 데이터 연결 실패: '+(lastError?.name==='AbortError'?'응답 시간 초과':lastError?.message||'네트워크 또는 제공처 제한')+'. 잠시 후 다시 시도해 주세요.');
+}
 async function fetchQuote(c){
- const response=await fetch('https://query1.finance.yahoo.com/v8/finance/chart/'+encodeURIComponent(c.ticker)+'?range=2y&interval=1d',{headers:{Accept:'application/json'}});
- if(!response.ok)throw Error('시세 제공처 응답 '+response.status);
- const json=await response.json(),res=json.chart&&json.chart.result&&json.chart.result[0];if(!res)throw Error('가격 데이터 없음');
+ const json=await fetchChartJson(c.ticker);
+ const res=json.chart&&json.chart.result&&json.chart.result[0];if(!res)throw Error(json.chart?.error?.description||'가격 데이터 없음');
  const ts=res.timestamp||[],cl=res.indicators?.quote?.[0]?.close||[],vol=res.indicators?.quote?.[0]?.volume||[],series=ts.map((t,i)=>({ts:t,close:cl[i],volume:vol[i]||0})).filter(x=>Number.isFinite(x.close));
- if(series.length<100)throw Error('학습 데이터 부족');
+ if(series.length<100)throw Error('학습 데이터 부족: 수집된 거래일 '+series.length+'개 (최소 100개 필요)');
  const closes=series.map(x=>x.close),volumes=series.map(x=>x.volume),last=series[series.length-1],model=makeForecast(closes,volumes);
  updateValidation(c,series);const rows=forecastLog[c.ticker]||[];
  if(!rows.some(x=>x.sourceTs===last.ts)){rows.push({sourceTs:last.ts,sourceClose:last.close,predicted:model.predicted,actual:null,errorPct:null,directionCorrect:null});forecastLog[c.ticker]=rows.slice(-80);}
@@ -158,7 +179,8 @@ document.addEventListener('click',async e=>{
   if(done)done.textContent='예측 완료 · 최신 실제 종가와 예측 종가를 확인하세요.';
  }catch(err){
   const current=$('#forecastStatus'),button=$('#runForecast');
-  if(current)current.textContent='예측 실패: '+(err&&err.message?err.message:'시세 데이터에 연결할 수 없습니다. 잠시 후 다시 시도하세요.');
+  console.error('PREDIX forecast error:',err);
+  if(current)current.textContent='예측 실패: '+(err&&err.message?err.message:'원인을 확인할 수 없는 오류입니다.');
   if(button){button.disabled=false;button.textContent='다시 예측하기';}
  }finally{busy=false;}
 },true);
