@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - '.github/workflows/predix-ml.yml'
+      - 'predix-vision/data/market-data.json'
       - 'predix-vision/train_models.py'
       - 'predix-vision/news_sentiment.py'
   schedule:
