@@ -42,4 +42,29 @@ g('scoreForm').onsubmit=e=>{e.preventDefault();data.scores.push({sub:g('scoreSub
 let rand=()=>1+Math.floor(Math.random()*9);
 g('mathNew').onclick=()=>{let a=rand(),b=rand(),c=rand(),level=Number(g('level6').value),q,ans;if(level===1){q=a+'/'+(a+b)+' + '+b+'/'+(a+b)+' = ?';ans=1}else if(level===2){q=a+'x + '+b+' = '+(a*c+b)+' 에서 x는?';ans=c}else{q='x² - '+(a+b)+'x + '+(a*b)+' = 0의 두 근의 합은?';ans=a+b}let box=g('mathQ');box.replaceChildren();let p=document.createElement('p');p.textContent=q;let input=document.createElement('input');input.type='number';input.placeholder='정답 입력';let btn=document.createElement('button');btn.textContent='채점';let graded=false;btn.onclick=()=>{if(graded||input.value==='')return;graded=true;let ok=Number(input.value)===ans;g('mathResult').textContent=ok?'정답! +10 XP':'오답. 정답: '+ans;if(ok){data.xp+=10;save();render()}btn.disabled=true};box.append(p,input,btn);g('mathResult').textContent=''};render();
 })();
+</script><section><h2>🎓 고등학교 선행 학습관</h2><p>개념을 먼저 읽고 확인 문제를 풀어 보세요.</p><select id="course6"><option>공통수학</option><option>영어</option><option>통합과학</option><option>통합사회</option><option>국어</option></select><select id="lesson6"></select><div id="lessonText6"></div><button id="check6">확인 문제 풀기</button><div id="practice6"></div></section>
+<script>
+(()=>{const g=id=>document.getElementById(id);
+const lessons={
+'공통수학':[
+['다항식의 곱셈','분배법칙을 이용해 각 항을 곱한 뒤 동류항을 정리합니다. (a+b)²=a²+2ab+b²입니다. 예: (x+2)²=x²+4x+4.','(x+3)²의 전개식은?',['x²+9','x²+6x+9','x²+3x+9'],1,'가운데 항은 2×x×3=6x입니다.'],
+['이차방정식','ax²+bx+c=0에서 a≠0입니다. 인수분해하여 두 인수 중 하나가 0임을 이용할 수 있습니다. 예: (x−1)(x−4)=0이면 x=1 또는 4입니다.','(x−2)(x−5)=0의 해는?',['2, 5','−2, −5','2, −5'],0,'각 인수를 0으로 놓습니다.'],
+['함수','함수는 각 입력에 출력이 하나씩 대응하는 관계입니다. f(x)=2x+1이면 f(3)=7입니다.','f(x)=3x−2일 때 f(4)는?',['8','10','14'],1,'3×4−2=10입니다.']],
+'영어':[
+['관계대명사','관계대명사는 앞의 명사를 설명하는 절을 연결합니다. 사람을 나타내는 선행사에는 who를 쓸 수 있습니다. 예: The boy who runs is my friend.','The girl ___ is singing is my sister.',['who','where','when'],0,'사람인 the girl을 설명하므로 who입니다.'],
+['현재완료','have/has + 과거분사 형태로 경험, 완료, 계속 등을 나타냅니다. I have lived here for three years.','She ___ finished her homework.',['have','has','is'],1,'주어 She에는 has를 사용합니다.']],
+'통합과학':[
+['원자와 이온','원자는 원자핵과 전자로 이루어집니다. 원자가 전자를 잃으면 양이온, 얻으면 음이온이 됩니다.','전자를 잃은 원자는?',['양이온','음이온','중성 원자'],0,'음전하인 전자를 잃으면 양전하를 띱니다.'],
+['에너지 전환','에너지는 형태가 바뀔 수 있습니다. 전등은 전기 에너지를 빛과 열에너지로 전환합니다.','전등에서 주로 나타나는 에너지 전환은?',['빛→전기','전기→빛과 열','열→전기'],1,'전기에너지가 빛과 열로 전환됩니다.']],
+'통합사회':[
+['인권','인권은 인간이라면 누구나 누려야 할 기본적인 권리입니다. 인권 보장을 위해 헌법과 법률이 마련됩니다.','인권에 대한 설명으로 알맞은 것은?',['특정 직업만 누린다','모든 인간이 누릴 기본 권리다','국적이 같아야만 생긴다'],1,'인권은 인간이라는 이유로 누리는 권리입니다.'],
+['시장과 가격','수요는 소비자가 사고자 하는 양, 공급은 생산자가 팔고자 하는 양입니다. 다른 조건이 같을 때 수요가 늘면 균형 가격이 오를 수 있습니다.','물건의 수요가 늘고 공급이 일정하면 일반적으로 가격은?',['오른다','내린다','항상 같다'],0,'수요 증가로 균형 가격이 상승할 수 있습니다.']],
+'국어':[
+['문장 성분','주어는 문장에서 동작이나 상태의 주체를 나타내고, 서술어는 주어의 동작이나 상태를 설명합니다.','‘새가 하늘을 난다’의 서술어는?',['새가','하늘을','난다'],2,'동작을 나타내는 난다가 서술어입니다.'],
+['문학의 표현','직유법은 대상을 다른 대상에 빗대어 표현하며 ‘처럼’, ‘같이’ 등을 사용합니다.','직유법이 쓰인 문장은?',['달이 밝다','구름이 솜처럼 부드럽다','비가 내린다'],1,'솜처럼이라는 표현으로 빗대었습니다.']]};
+let current;function load(){let arr=lessons[g('course6').value];g('lesson6').replaceChildren();arr.forEach((l,i)=>{let o=document.createElement('option');o.value=i;o.textContent=l[0];g('lesson6').append(o)});show()}
+function show(){current=lessons[g('course6').value][Number(g('lesson6').value)];g('lessonText6').textContent=current[1];g('practice6').replaceChildren()}
+g('course6').onchange=load;g('lesson6').onchange=show;
+g('check6').onclick=()=>{let l=current,box=g('practice6');box.replaceChildren();let p=document.createElement('h3');p.textContent=l[2];box.append(p);l[3].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.display='block';b.style.margin='6px 0';b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.disabled=true);let f=document.createElement('p');f.textContent=(i===l[4]?'정답! ':'오답. ')+l[5];box.append(f)};box.append(b)})};load();
+})();
 </script></html>
