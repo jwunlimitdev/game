@@ -609,6 +609,25 @@ function nextDay(silent=false){
  if(!silent){renderNews(stamped);renderAll();}
 }
 
+/* ---------- 30거래일 진행 ---------- */
+let advancing30=false;
+function advanceThirty(){
+ if(advancing30)return;
+ advancing30=true;
+ const btn=$("advance30"),start=day;
+ try{
+  for(let i=0;i<30;i++)nextDay(true);
+  renderNews(newsLog.filter(x=>x.day===day));
+  renderAll();
+  toast("30거래일 진행 완료 · "+day+"거래일차");
+ }catch(e){
+  console.error("30거래일 진행 오류",e);
+  try{saveGame();renderStats();}catch(_){}
+  btn.textContent="진행 오류 · "+(day-start)+"일 진행";
+  btn.title=String(e.message||e);
+ }finally{advancing30=false;}
+}
+
 /* ---------- 초기화 및 시작 ---------- */
 function fillChartSelect(){
  const cur=$("chartSelect").value;
@@ -635,13 +654,7 @@ function init(){
  $("marketFilter").onchange=renderMarket;
  $("sort").onchange=renderMarket;
  $("nextDay").onclick=()=>nextDay();
- $("advance30").onclick=()=>{
-  // 확인창 없이 즉시 30거래일 진행 (모바일 웹뷰 호환)
-  for(let i=0;i<30;i++)nextDay(true);
-  renderNews(newsLog.filter(x=>x.day===day));
-  renderAll();
-  toast("30거래일이 지났습니다.");
- };
+ $("advance30").onclick=advanceThirty;
 
  $("rankType").onchange=renderRank;
  $("rankSearch").oninput=renderRank;
