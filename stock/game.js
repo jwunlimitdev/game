@@ -562,7 +562,7 @@ const shockEvents=[
  {title:"소비 회복 기대",market:.005,sector:{소비재:.012,인터넷:.005},why:"소비 관련 기업에 관심이 늘었습니다."}
 ];
 let marketTrend=0;
-function nextDay(){
+function nextDay(silent=false){
  day++;
  const spacexListed=day===SPCX_LIST_DAY && !stocks.some(s=>s.id==="SPCX");
  syncSpaceXListing();
@@ -606,8 +606,7 @@ function nextDay(){
  if(spacexListed)today.unshift({text:"🚀 스페이스X, 나스닥 가상 상장!",detail:"SPCX · 상장 기준가 ₩180,000",stockId:"SPCX"});
  const stamped=today.map(x=>({...x,day}));
  newsLog=[...stamped,...newsLog].slice(0,120);
- renderNews(stamped);
- renderAll();
+ if(!silent){renderNews(stamped);renderAll();}
 }
 
 /* ---------- 초기화 및 시작 ---------- */
@@ -635,7 +634,14 @@ function init(){
  $("search").oninput=renderMarket;
  $("marketFilter").onchange=renderMarket;
  $("sort").onchange=renderMarket;
- $("nextDay").onclick=nextDay;
+ $("nextDay").onclick=()=>nextDay();
+ $("advance30").onclick=()=>{
+  if(!confirm("30거래일 뒤로 이동할까요? 보유 주식 가격도 30일간 변동합니다."))return;
+  for(let i=0;i<30;i++)nextDay(true);
+  renderNews(newsLog.filter(x=>x.day===day));
+  renderAll();
+  toast("30거래일이 지났습니다.");
+ };
 
  $("rankType").onchange=renderRank;
  $("rankSearch").oninput=renderRank;
