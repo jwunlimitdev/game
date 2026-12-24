@@ -21,7 +21,7 @@ OUTPUT = Path("predix-vision/data/market-data.json")
 
 def fetch_symbol(ticker):
     encoded = urllib.parse.quote(ticker, safe="")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range=5y&interval=1d"
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{encoded}?range=10y&interval=1d"
     request = urllib.request.Request(
         url,
         headers={
