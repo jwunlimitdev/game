@@ -104,4 +104,41 @@ g('chSubject').onchange=load;g('chLevel').onchange=load;g('chTopic').onchange=sh
 g('chQuiz').onclick=()=>{let x=current();if(!x)return;let d=g('chResult');d.replaceChildren();let p=document.createElement('p');p.textContent=x[6];d.append(p);x[7].forEach((v,i)=>{let b=document.createElement('button');b.textContent=v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(b=>b.disabled=true);let f=document.createElement('p');f.textContent=(i===x[8]?'정답! ':'오답. 정답: '+x[7][x[8]]+' · ')+x[5];d.append(f)};d.append(b)})};load();
 })();</script>
 
+
+<section id="textbook"><h2>📖 교과서 순서 심화 학습관</h2>
+<p>단원 순서대로 개념을 배우고 확인 퀴즈와 심화 문제에 도전하세요. 교과서 출판사별 순서는 다를 수 있습니다.</p>
+<label>과목 <select id="tbSub"><option>수학</option><option>국어</option><option>영어</option><option>과학</option><option>사회</option></select></label>
+<label>학년 <select id="tbGrade"><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option></select></label>
+<select id="tbUnit" aria-label="단원 선택"></select>
+<div id="tbContent"></div><button id="tbStart">확인 퀴즈</button><button id="tbDeep">심화 퀴즈</button><div id="tbQuiz" aria-live="polite"></div>
+<button id="tbNext">다음 단원</button><p id="tbProgress"></p></section>
+<script>
+(()=>{const g=id=>document.getElementById(id);
+// Each entry: unit, concept, worked example, basic question/options/key, advanced question/options/key, explanation
+const math=[
+[['분수의 나눗셈','분수로 나누려면 나누는 수의 역수를 곱합니다.','2/3 ÷ 4/5 = 2/3 × 5/4 = 5/6','1/2 ÷ 1/4는?',['1/8','2','1/4'],1,'3/4 ÷ 2/3은?',['1/2','9/8','8/9'],1,'나누는 분수를 뒤집어 곱합니다.'],
+['소수의 나눗셈','나누는 수와 나누어지는 수에 같은 10의 거듭제곱을 곱해 계산합니다.','1.2 ÷ 0.3 = 12 ÷ 3 = 4','0.8 ÷ 0.2는?',['4','0.4','40'],0,'2.52 ÷ 0.6은?',['0.42','4.2','42'],1,'두 수를 10배 하여 25.2 ÷ 6을 계산합니다.']],
+[['소인수분해','자연수를 소수의 곱으로 나타냅니다.','12=2²×3','18의 소인수분해는?',['2×3²','2²×3','3²'],0,'72의 소인수분해는?',['2³×3²','2²×3²','2³×3'],0,'72=8×9=2³×3²입니다.'],
+['문자와 식','문자를 사용해 수량 관계를 나타내고 같은 항끼리 정리합니다.','2x+3x=5x','3x+2x는?',['5x','6x','5x²'],0,'2(x+3)−x는?',['x+6','x+3','3x+6'],0,'분배법칙으로 2x+6−x=x+6입니다.']],
+[['유리수와 순환소수','유리수는 정수의 비로 나타낼 수 있으며 소수 표현은 유한소수 또는 순환소수입니다.','1/3=0.333…','1/4의 소수 표현은?',['0.25','0.4','0.125'],0,'0.272727…을 분수로 나타내면?',['3/11','27/100','2/7'],0,'27/99=3/11입니다.'],
+['일차함수','일차함수 y=ax+b에서 a는 기울기이고 b는 y절편입니다.','y=2x+1에서 x=2이면 y=5','y=3x−2에서 기울기는?',['3','−2','2'],0,'두 점 (1,2), (3,8)을 지나는 직선의 기울기는?',['2','3','6'],1,'기울기는 (8−2)/(3−1)=3입니다.']],
+[['제곱근과 실수','양수 a의 제곱근은 제곱해서 a가 되는 두 수입니다. √a는 양의 제곱근입니다.','√12=2√3','√25는?',['−5','5','±5'],1,'√18+√8은?',['5√2','5√3','√26'],0,'3√2+2√2=5√2입니다.'],
+['이차방정식','이차방정식은 ax²+bx+c=0(a≠0) 꼴입니다. 인수분해 또는 근의 공식을 이용합니다.','(x−2)(x−3)=0이면 x=2 또는 3','x²−9=0의 해는?',['±3','3만','±9'],0,'x²−5x+6=0의 두 근의 합은?',['−5','5','6'],1,'(x−2)(x−3)=0이므로 합은 5입니다.']],
+[['다항식','다항식은 여러 단항식의 합입니다. 곱셈에서는 분배법칙을 적용합니다.','(x+2)²=x²+4x+4','(x+1)²은?',['x²+2x+1','x²+1','x²+x+1'],0,'(x+2)(x−3)의 전개식은?',['x²−x−6','x²+x−6','x²−5x+6'],0,'동류항 2x−3x=−x입니다.'],
+['이차함수','y=a(x−p)²+q의 꼭짓점은 (p,q)이며 a의 부호에 따라 열린 방향이 정해집니다.','y=(x−2)²+1의 꼭짓점은 (2,1)','y=(x+1)²−3의 꼭짓점은?',['(1,−3)','(−1,−3)','(−1,3)'],1,'y=−2(x−3)²+4의 최댓값은?',['3','4','−2'],1,'제곱항에 음수가 곱해져 꼭짓점에서 최대 4입니다.']]
+];
+const other={
+'국어':[['중심 문장','문단에서 중심 생각을 가장 잘 드러내는 문장입니다.','문단의 반복되는 핵심 내용을 찾습니다.','중심 문장이 나타내는 것은?',['중심 생각','글자 수','문장 길이'],0],['품사','단어를 공통된 성질에 따라 분류한 갈래입니다.','달리다는 동작을 나타내는 동사입니다.','아름답다의 품사는?',['명사','형용사','동사'],1],['문장 성분','주어는 동작이나 상태의 주체, 서술어는 동작이나 상태를 나타냅니다.','새가 난다에서 난다가 서술어입니다.','새가 난다의 서술어는?',['새가','난다','없다'],1],['비유와 상징','비유는 대상을 다른 대상에 빗대어 표현합니다. 상징은 구체적 대상에 추상적 의미를 담습니다.','새벽이 희망을 상징할 수 있습니다.','솜처럼 부드럽다는 어떤 표현인가?',['직유','반어','열거'],0],['논증','주장을 뒷받침하는 근거의 타당성과 신뢰성을 살핍니다.','통계 자료의 출처와 조사 방법을 확인합니다.','주장을 뒷받침하는 것은?',['근거','제목','문단 번호'],0]],
+'영어':[['현재형','반복되는 일이나 일반적 사실을 나타냅니다. 3인칭 단수 주어에는 일반동사에 -s를 붙입니다.','He plays soccer.','He ___ soccer.',['play','plays','playing'],1],['현재진행형','지금 진행 중인 동작은 be동사와 동사-ing로 나타냅니다.','She is reading.','They ___ playing.',['is','am','are'],2],['과거형','과거에 일어난 일은 동사의 과거형을 사용합니다.','I went to school yesterday.','go의 과거형은?',['gone','went','goes'],1],['현재완료','have 또는 has와 과거분사로 경험, 계속, 완료 등을 나타냅니다.','She has finished her homework.','She ___ finished.',['have','has','is'],1],['가정법 과거','현재 사실과 다른 상황을 가정할 때 if절에 과거형, 주절에 would 등을 씁니다.','If I were you, I would wait.','If I were you, I ___ wait.',['would','am','did'],0]],
+'과학':[['물질의 상태 변화','고체가 액체로 변하는 현상은 융해입니다.','얼음이 녹아 물이 됩니다.','고체가 액체로 변하는 것은?',['응고','융해','기화'],1],['지구의 운동','지구는 자전하며 태양 주위를 공전합니다.','지구의 자전으로 낮과 밤이 바뀝니다.','태양 주위를 도는 운동은?',['자전','공전','진동'],1],['원자와 이온','원자가 전자를 잃으면 양이온, 얻으면 음이온이 됩니다.','전자 하나를 잃으면 양전하를 띱니다.','전자를 얻은 원자는?',['양이온','음이온','중성 원자'],1],['에너지 전환','에너지는 여러 형태로 전환됩니다.','전등은 전기 에너지를 빛과 열로 전환합니다.','전등의 에너지 전환은?',['빛→전기','전기→빛과 열','열→전기'],1],['운동량','운동량은 질량과 속도의 곱입니다.','2kg 물체가 3m/s로 움직이면 운동량 크기는 6kg·m/s입니다.','3kg 물체가 2m/s로 움직일 때 운동량 크기는?',['5','6','9'],1]],
+'사회':[['민주주의','국민이 주권을 가지고 정치에 참여하는 원리입니다.','대표자를 선거로 뽑습니다.','대표자를 뽑는 제도는?',['선거','기후','무역'],0],['헌법','헌법은 국가의 기본 조직과 국민의 기본권을 정하는 최고 법입니다.','법률은 헌법에 어긋나서는 안 됩니다.','국가의 최고 법은?',['헌법','조례','규칙'],0],['인권','인권은 인간이라면 누구나 누려야 할 기본적 권리입니다.','인권은 모든 사람에게 보편적으로 인정됩니다.','인권에 대한 설명은?',['모든 인간의 기본 권리','특정 직업의 권리','국적에만 따른 권리'],0],['수요와 공급','수요는 소비자가 사고자 하는 양, 공급은 생산자가 팔고자 하는 양입니다.','다른 조건이 같고 공급이 일정할 때 수요가 늘면 균형 가격은 상승합니다.','수요가 뜻하는 것은?',['팔고자 하는 양','사고자 하는 양','생산 비용'],1],['기회비용','선택으로 포기한 대안 중 가장 가치가 큰 것의 가치입니다.','운동 대신 공부를 선택할 때 포기한 최선의 대안을 살핍니다.','기회비용은?',['포기한 최선의 대안 가치','모든 지출의 합','선택한 것의 가격만'],0]]
+};
+const grades=['초6','중1','중2','중3','고1'];let units=[],idx=0,progress={};try{progress=JSON.parse(localStorage.getItem('tbProgress')||'{}')}catch(e){}
+function save(){try{localStorage.setItem('tbProgress',JSON.stringify(progress))}catch(e){}}
+function key(){return g('tbSub').value+'-'+g('tbGrade').value}
+function load(){let n=grades.indexOf(g('tbGrade').value),s=g('tbSub').value;units=s==='수학'?math[n]:[other[s][n]];g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
+function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}
+function quiz(deep){let u=units[idx],q=deep?6:3,d=g('tbQuiz');d.replaceChildren();let p=document.createElement('h3');p.textContent=(deep?'심화 · ':'확인 · ')+u[q];d.append(p);u[q+1].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(x=>x.disabled=true);let t=document.createElement('p');let ok=i===u[q+2];t.textContent=(ok?'정답! ':'오답. 정답: '+u[q+1][u[q+2]]+' · ')+(u[9]||u[2]);d.append(t);if(ok){progress[key()+'-'+idx]=true;save();g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}};d.append(b)})}
+g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
+})();</script>
 </html>
