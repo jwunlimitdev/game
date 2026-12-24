@@ -2,7 +2,19 @@
 const SAVE_KEY="rewung-stock-market-v1";
 const INITIAL_CASH=10000000;
 const tickOf=p=>p>=100000?100:p>=10000?10:1;
-const freshStocks=()=>initialStocks.map(s=>({...s,history:[s.price],change:0}));
+const SPCX_LIST_DAY=31;
+const freshStocks=()=>initialStocks.filter(s=>s.id!=="SPCX").map(s=>({...s,history:[s.price],change:0}));
+function syncSpaceXListing(){
+ const i=stocks.findIndex(s=>s.id==="SPCX");
+ if(day<SPCX_LIST_DAY){
+  if(i>=0 && !(holdings.SPCX?.qty>0))stocks.splice(i,1);
+  return;
+ }
+ if(i<0){
+  const s=initialStocks.find(x=>x.id==="SPCX");
+  if(s)stocks.push({...s,history:[s.price],change:0});
+ }
+}
 
 let stocks=freshStocks();
 let cash=INITIAL_CASH,day=1,holdings={},tradeLog=[],newsLog=[],achieved=[],lastSpinDay=0,extraSpins=0,mode="buy",activeStock=null;
@@ -41,6 +53,7 @@ function loadGame(){
   if(!Array.isArray(d.stocks))return false;
   stocks=d.stocks;cash=d.cash;day=d.day;
   holdings=d.holdings||{};tradeLog=d.tradeLog||[];newsLog=d.newsLog||[];achieved=d.achieved||[];lastSpinDay=d.lastSpinDay||0;extraSpins=d.extraSpins||0;
+  syncSpaceXListing();
   return true;
  }catch(e){return false}
 }
@@ -551,6 +564,9 @@ const shockEvents=[
 let marketTrend=0;
 function nextDay(){
  day++;
+ const spacexListed=day===SPCX_LIST_DAY && !stocks.some(s=>s.id==="SPCX");
+ syncSpaceXListing();
+ if(spacexListed)fillChartSelect();
  const ev=pickOne(shockEvents);
  marketTrend=marketTrend*.55+(Math.random()-.5)*.009;
  const common=ev.market+marketTrend;
@@ -587,6 +603,7 @@ function nextDay(){
   {text:"약세: "+worst.name+" ("+pct(worst.change)+")",detail:"눌러서 차트 보기",stockId:worst.id},
   ...companyNews.slice(0,3)
  ];
+ if(spacexListed)today.unshift({text:"🚀 스페이스X, 나스닥 가상 상장!",detail:"SPCX · 상장 기준가 ₩180,000",stockId:"SPCX"});
  const stamped=today.map(x=>({...x,day}));
  newsLog=[...stamped,...newsLog].slice(0,120);
  renderNews(stamped);
