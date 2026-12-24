@@ -636,7 +636,7 @@ function init(){
  $("sort").onchange=renderMarket;
  $("nextDay").onclick=()=>nextDay();
  $("advance30").onclick=()=>{
-  if(!confirm("30거래일 뒤로 이동할까요? 보유 주식 가격도 30일간 변동합니다."))return;
+  // 확인창 없이 즉시 30거래일 진행 (모바일 웹뷰 호환)
   for(let i=0;i<30;i++)nextDay(true);
   renderNews(newsLog.filter(x=>x.day===day));
   renderAll();
