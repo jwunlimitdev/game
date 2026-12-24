@@ -372,7 +372,8 @@ $('#search').addEventListener('input',render);$('#market').addEventListener('cha
 document.querySelectorAll('.tab').forEach(x=>x.addEventListener('click',()=>{view=x.dataset.view;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===x));render()}));
 $('#refresh').addEventListener('click',()=>{render();if(selected>=0)show(selected)});
 $('#loadAll').addEventListener('click',loadAll);
-quotes=load('pv3-quotes',{});
+// Discard legacy local forecasts; only freshly loaded trained results may be displayed.
+quotes={};
 for(const [ticker,q] of Object.entries(quotes)){
  if(!q||!Number.isFinite(q.price)||q.price<=0||!q.forecasts||Object.values(q.forecasts).some(f=>f&&(!Number.isFinite(f.predicted)||f.predicted<=0||!Number.isFinite(f.change)||!Number.isFinite(f.uncertainty))))delete quotes[ticker];
 }
