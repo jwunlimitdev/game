@@ -38,5 +38,6 @@ jobs:
             echo "Market data is unchanged."
           else
             git commit -m "[ChatGPT] Refresh PREDIX market data"
+            git pull --rebase
             git push
           fi
