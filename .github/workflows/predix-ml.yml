@@ -2,7 +2,7 @@ name: PREDIX ML models
 on:
   workflow_dispatch:
   workflow_run:
-    workflows: ['Refresh PREDIX VISION market data']
+    workflows: ['Refresh PREDIX VISION market data', 'PREDIX company news']
     types: [completed]
     branches: [main]
   push:
