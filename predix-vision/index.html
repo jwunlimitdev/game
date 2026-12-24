@@ -59,7 +59,7 @@ const companies=[
 const $=s=>document.querySelector(s);
 let selected=0,view='all',quotes={},busy=false,selectedHorizon='1d';
 const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-let favorites=load('pv2-favorites',[]),forecastLog=load('pv3-forecast-log',{});
+let favorites=load('pv4-favorite-tickers',load('pv2-favorites',[]).map(i=>companies[i]?.ticker).filter(Boolean)),forecastLog=load('pv3-forecast-log',{});
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const fmt=(n,market)=>new Intl.NumberFormat(market==='KR'?'ko-KR':'en-US',{minimumFractionDigits:market==='KR'?0:2,maximumFractionDigits:market==='KR'?0:2}).format(n)+(market==='KR'?'원':' USD');
 const dateFmt=ts=>new Date(ts*1000).toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'});
@@ -238,12 +238,12 @@ async function fetchQuote(c){
 }
 function render(){
  const q=$('#search').value.trim().toLowerCase(),m=$('#market').value,sort=$('#sort').value;
- let list=companies.map((c,i)=>({...c,i})).filter(c=>(m==='all'||c.market===m)&&(c.name.toLowerCase().includes(q)||c.ticker.toLowerCase().includes(q))&&(view!=='fav'||favorites.includes(c.i)));
+ let list=companies.map((c,i)=>({...c,i})).filter(c=>(m==='all'||c.market===m)&&(c.name.toLowerCase().includes(q)||c.ticker.toLowerCase().includes(q))&&(view!=='fav'||favorites.includes(c.ticker)));
  list.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'ko'):a.market.localeCompare(b.market));
  $('#count').textContent=list.length+'개';
- $('#stocks').innerHTML=list.map(c=>{const qd=quotes[c.ticker];return '<article class="stock '+(selected===c.i?'selected':'')+'" data-i="'+c.i+'"><div class="stocktop"><span class="symbol">'+c.ticker+'</span><span class="pill">'+(c.market==='KR'?'KOSPI':c.market==='US'?'US MARKET':'PRIVATE')+'</span></div><h3>'+c.name+'</h3><div class="price">'+(c.market==='private'?'비상장':qd?fmt(qd.price,c.market):'시세 대기')+'</div><div class="delta muted">'+(qd?(Number.isFinite(qd.predicted)?'예측 '+fmt(qd.predicted,c.market):'AI 학습 대기'):c.market==='private'?'공개 주가 없음':'실제 시세 조회 필요')+'</div><div class="stock-actions"><button class="fav" data-fav="'+c.i+'">'+(favorites.includes(c.i)?'★ 저장됨':'☆ 관심 추가')+'</button></div></article>'}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
+ $('#stocks').innerHTML=list.map(c=>{const qd=quotes[c.ticker];return '<article class="stock '+(selected===c.i?'selected':'')+'" data-i="'+c.i+'"><div class="stocktop"><span class="symbol">'+c.ticker+'</span><span class="pill">'+(c.market==='KR'?'KOSPI':c.market==='US'?'US MARKET':'PRIVATE')+'</span></div><h3>'+c.name+'</h3><div class="price">'+(c.market==='private'?'비상장':qd?fmt(qd.price,c.market):'시세 대기')+'</div><div class="delta muted">'+(qd?(Number.isFinite(qd.predicted)?'예측 '+fmt(qd.predicted,c.market):'AI 학습 대기'):c.market==='private'?'공개 주가 없음':'실제 시세 조회 필요')+'</div><div class="stock-actions"><button class="fav" data-fav="'+c.i+'">'+(favorites.includes(c.ticker)?'★ 저장됨':'☆ 관심 추가')+'</button></div></article>'}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
  document.querySelectorAll('.stock').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('button,label,input'))return;show(+el.dataset.i)}));
- document.querySelectorAll('[data-fav]').forEach(x=>x.addEventListener('click',()=>{const i=+x.dataset.fav;favorites=favorites.includes(i)?favorites.filter(n=>n!==i):[...favorites,i];save('pv2-favorites',favorites);render()}));
+ document.querySelectorAll('[data-fav]').forEach(x=>x.addEventListener('click',()=>{const i=+x.dataset.fav;const ticker=companies[i].ticker;favorites=favorites.includes(ticker)?favorites.filter(n=>n!==ticker):[...favorites,ticker];save('pv4-favorite-tickers',favorites);render()}));
 }
 let mlCache=null;
 const mlReady=fetch('./data/ml-forecasts.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(data=>{mlCache=data;if(data&&selected>=0)show(selected);}).catch(()=>{});
@@ -251,7 +251,7 @@ function mlPanel(c,q){
  const h={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon],m=mlCache?.symbols?.[c.ticker]?.[String(h)];
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
  const add=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;section.appendChild(el);};
- add('h3','AI 모델 비교 · 6.1');
+ add('h3','AI 모델 비교 · 6.2');
  if(!m||!q||m.sourceTs!==q.ts){add('p','최신 학습 결과가 없거나 시세 기준일이 다릅니다. 자동 학습 후 확인하세요.');return section;}
  add('p','검증 표본 '+m.holdoutCount+'개 · 오차가 낮을수록 좋습니다.');
  for(const name of ['XGBoost','LightGBM','LSTM','Transformer','앙상블','현재가 유지']){
@@ -265,6 +265,12 @@ function mlPanel(c,q){
   add('p','미사용 테스트 표본 '+m.testCount+'개 · 가중치 결정 후 평가');
   for(const [name,err] of Object.entries(m.testMape))add('p',name+' · 테스트 오차 '+err.toFixed(2)+'%');
  }else add('p','독립 테스트 결과 미확인');
+ if(m.testMape){
+ const baseline=m.testMape['현재가 유지'],ensemble=m.testMape['앙상블'];
+ if(Number.isFinite(baseline)&&Number.isFinite(ensemble)){
+ const diff=baseline-ensemble;
+ add('p','독립 테스트: '+(diff>0?'앙상블 우세':diff<0?'현재가 유지 우세':'동일 오차')+' · 오차 차이 '+Math.abs(diff).toFixed(2)+'%p');
+ }}
  add('p','가중치는 검증 구간에서 결정합니다. 과거 성능은 미래 정확도를 보장하지 않습니다.');
  return section;
 }
