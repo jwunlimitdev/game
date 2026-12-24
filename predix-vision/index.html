@@ -195,15 +195,17 @@ async function fetchQuote(c){
  const res=json.chart&&json.chart.result&&json.chart.result[0];if(!res)throw Error(json.chart?.error?.description||'가격 데이터 없음');
  const ts=res.timestamp||[],cl=res.indicators?.quote?.[0]?.close||[],vol=res.indicators?.quote?.[0]?.volume||[],series=ts.map((t,i)=>({ts:t,close:cl[i],volume:vol[i]||0})).filter(x=>Number.isFinite(x.close));
  if(series.length<100)throw Error('학습 데이터 부족: 수집된 거래일 '+series.length+'개 (최소 100개 필요)');
- const closes=series.map(x=>x.close),volumes=series.map(x=>x.volume),last=series[series.length-1],forecasts={},forecastErrors={};for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){try{forecasts[h.id]=makeForecast(closes,volumes,h.days)}catch(err){forecasts[h.id]=null;forecastErrors[h.id]=err.message||'해당 기간 학습 데이터 부족'}}// Use trained ensemble only when its source candle matches the quote.
+ const last=series[series.length-1],forecasts={},forecastErrors={};
  for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){
   const m=mlCache?.symbols?.[c.ticker]?.[String(h.days)],ratio=m?.ratios?.['앙상블'];
   if(m?.sourceTs===last.ts&&Number.isFinite(ratio)&&ratio>0&&m.independentEnsembleTest){
-   const base=forecasts[h.id];
-   forecasts[h.id]={...base,predicted:last.close*ratio,change:(ratio-1)*100,method:'학습 AI 앙상블 · 독립 테스트 완료',modelName:'AI 앙상블',factor:null,trendWeight:0,samples:m.testCount,uncertainty:null,backtest:base?.backtest||null};
+   forecasts[h.id]={predicted:last.close*ratio,change:(ratio-1)*100,horizon:h.days,method:'학습 AI 앙상블',modelName:'AI 앙상블',factor:null,trendWeight:0,samples:m.testCount,uncertainty:null,backtest:null};
+  }else{
+   forecasts[h.id]=null;
+   forecastErrors[h.id]='AI 학습 결과 없음 또는 시세 기준일 불일치 · '+(mlCache?.errors?.[c.ticker+'_'+h.days]||'자동 학습 결과 확인 필요');
   }
  }
- const model=forecasts['1d'];if(!model)throw Error(forecastErrors['1d']||'1일 예측을 계산할 수 없습니다.');
+ const model=forecasts['1d'];
  updateValidation(c,series);const rows=forecastLog[c.ticker]||[];
  for(const h of [{id:'1d',days:1},{id:'1w',days:5},{id:'1m',days:21},{id:'1y',days:252}]){
   const f=forecasts[h.id];
@@ -211,8 +213,8 @@ async function fetchQuote(c){
  }
  forecastLog[c.ticker]=rows.slice(-320);
  save('pv3-forecast-log',forecastLog);
- const result={price:last.close,ts:last.ts,prev:series.length>1?series[series.length-2].close:null,predicted:model.predicted,change:model.change,forecasts,forecastErrors,series:series.slice(-40),currency:c.market==='KR'?'KRW':'USD',method:model.method,samples:model.samples,uncertainty:model.uncertainty,backtest:model.backtest};
- if(!Number.isFinite(result.predicted)||result.predicted<=0)throw Error('예측 계산값 오류');
+ const result={price:last.close,ts:last.ts,prev:series.length>1?series[series.length-2].close:null,predicted:model?.predicted??null,change:model?.change??null,forecasts,forecastErrors,series:series.slice(-40),currency:c.market==='KR'?'KRW':'USD',method:model?.method??'학습 대기',samples:model?.samples??0,uncertainty:model?.uncertainty??null,backtest:model?.backtest??null};
+ if(result.predicted!==null&&(!Number.isFinite(result.predicted)||result.predicted<=0))throw Error('예측 계산값 오류');
  quotes[c.ticker]=result;save('pv3-quotes',quotes);return result;
 }
 function render(){
@@ -220,7 +222,7 @@ function render(){
  let list=companies.map((c,i)=>({...c,i})).filter(c=>(m==='all'||c.market===m)&&(c.name.toLowerCase().includes(q)||c.ticker.toLowerCase().includes(q))&&(view!=='fav'||favorites.includes(c.i)));
  list.sort((a,b)=>sort==='name'?a.name.localeCompare(b.name,'ko'):a.market.localeCompare(b.market));
  $('#count').textContent=list.length+'개';
- $('#stocks').innerHTML=list.map(c=>{const qd=quotes[c.ticker];return '<article class="stock '+(selected===c.i?'selected':'')+'" data-i="'+c.i+'"><div class="stocktop"><span class="symbol">'+c.ticker+'</span><span class="pill">'+(c.market==='KR'?'KOSPI':c.market==='US'?'US MARKET':'PRIVATE')+'</span></div><h3>'+c.name+'</h3><div class="price">'+(c.market==='private'?'비상장':qd?fmt(qd.price,c.market):'시세 대기')+'</div><div class="delta muted">'+(qd?'예측 '+fmt(qd.predicted,c.market):c.market==='private'?'공개 주가 없음':'실제 시세 조회 필요')+'</div><div class="stock-actions"><button class="fav" data-fav="'+c.i+'">'+(favorites.includes(c.i)?'★ 저장됨':'☆ 관심 추가')+'</button></div></article>'}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
+ $('#stocks').innerHTML=list.map(c=>{const qd=quotes[c.ticker];return '<article class="stock '+(selected===c.i?'selected':'')+'" data-i="'+c.i+'"><div class="stocktop"><span class="symbol">'+c.ticker+'</span><span class="pill">'+(c.market==='KR'?'KOSPI':c.market==='US'?'US MARKET':'PRIVATE')+'</span></div><h3>'+c.name+'</h3><div class="price">'+(c.market==='private'?'비상장':qd?fmt(qd.price,c.market):'시세 대기')+'</div><div class="delta muted">'+(qd?(Number.isFinite(qd.predicted)?'예측 '+fmt(qd.predicted,c.market):'AI 학습 대기'):c.market==='private'?'공개 주가 없음':'실제 시세 조회 필요')+'</div><div class="stock-actions"><button class="fav" data-fav="'+c.i+'">'+(favorites.includes(c.i)?'★ 저장됨':'☆ 관심 추가')+'</button></div></article>'}).join('')||'<div class="empty">검색 결과가 없습니다.</div>';
  document.querySelectorAll('.stock').forEach(el=>el.addEventListener('click',e=>{if(e.target.closest('button,label,input'))return;show(+el.dataset.i)}));
  document.querySelectorAll('[data-fav]').forEach(x=>x.addEventListener('click',()=>{const i=+x.dataset.fav;favorites=favorites.includes(i)?favorites.filter(n=>n!==i):[...favorites,i];save('pv2-favorites',favorites);render()}));
 }
@@ -372,7 +374,7 @@ $('#refresh').addEventListener('click',()=>{render();if(selected>=0)show(selecte
 $('#loadAll').addEventListener('click',loadAll);
 quotes=load('pv3-quotes',{});
 for(const [ticker,q] of Object.entries(quotes)){
- if(!q||!Number.isFinite(q.price)||q.price<=0||!Number.isFinite(q.predicted)||q.predicted<=0||!q.forecasts||Object.values(q.forecasts).some(f=>f&&(!Number.isFinite(f.predicted)||f.predicted<=0||!Number.isFinite(f.change)||!Number.isFinite(f.uncertainty))))delete quotes[ticker];
+ if(!q||!Number.isFinite(q.price)||q.price<=0||!q.forecasts||Object.values(q.forecasts).some(f=>f&&(!Number.isFinite(f.predicted)||f.predicted<=0||!Number.isFinite(f.change)||!Number.isFinite(f.uncertainty))))delete quotes[ticker];
 }
 save('pv3-quotes',quotes);
 for(const [ticker,rows] of Object.entries(forecastLog)){
