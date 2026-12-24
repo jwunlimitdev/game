@@ -67,4 +67,41 @@ function show(){current=lessons[g('course6').value][Number(g('lesson6').value)];
 g('course6').onchange=load;g('lesson6').onchange=show;
 g('check6').onclick=()=>{let l=current,box=g('practice6');box.replaceChildren();let p=document.createElement('h3');p.textContent=l[2];box.append(p);l[3].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.display='block';b.style.margin='6px 0';b.onclick=()=>{box.querySelectorAll('button').forEach(x=>x.disabled=true);let f=document.createElement('p');f.textContent=(i===l[4]?'정답! ':'오답. ')+l[5];box.append(f)};box.append(b)})};load();
 })();
-</script></html>
+</script>
+<section id="conceptHub"><h2>📚 개념 설명 연구소</h2>
+<p>과목과 수준을 선택하고 개념의 뜻, 예시, 풀이 과정을 공부하세요.</p>
+<label>과목 <select id="chSubject"><option>수학</option><option>국어</option><option>영어</option><option>과학</option><option>사회</option></select></label>
+<label>수준 <select id="chLevel"><option value="초등">초등</option><option value="중등">중등</option><option value="고등">고등</option></select></label>
+<select id="chTopic" aria-label="개념 선택"></select>
+<div id="chBody"></div><button id="chQuiz">개념 확인</button><div id="chResult" aria-live="polite"></div></section>
+<script>
+(()=>{const g=id=>document.getElementById(id);
+const db={
+'수학':[
+['초등','분수의 덧셈','분모가 다르면 같은 크기의 조각으로 바꾼 뒤 분자를 더합니다.','1/2 + 1/3','공통분모 6을 찾습니다.','3/6 + 2/6 = 5/6','1/2 + 1/4는?',['3/4','2/6','1/4'],0],
+['중등','인수분해','다항식을 두 개 이상의 식의 곱으로 나타내는 것입니다.','x²+5x+6','곱이 6이고 합이 5인 두 수 2, 3을 찾습니다.','(x+2)(x+3)','x²+7x+12의 인수는?',['(x+2)(x+6)','(x+3)(x+4)','(x−3)(x−4)'],1],
+['고등','이차함수의 꼭짓점','이차함수 y=a(x−p)²+q의 꼭짓점은 (p,q)입니다.','y=(x−2)²+3','제곱 부분은 0 이상입니다.','x=2에서 최솟값 3을 갖습니다.','y=(x+1)²−4의 꼭짓점은?',['(1,−4)','(−1,−4)','(−1,4)'],1]],
+'국어':[
+['초등','중심 문장','문단의 중심 생각을 담은 문장입니다.','운동은 건강에 좋다. 걷기는 몸을 튼튼하게 한다.','반복되는 핵심 내용을 찾습니다.','운동은 건강에 좋다가 중심 문장입니다.','중심 문장이 담는 것은?',['중심 생각','글자 수','문장 길이'],0],
+['중등','품사','단어를 기능과 의미 등에 따라 나눈 갈래입니다.','아이가 빨리 달린다.','달린다는 동작을 나타냅니다.','달린다는 동사입니다.','‘아름답다’의 품사는?',['명사','형용사','동사'],1],
+['고등','문학의 상징','구체적 대상이 다른 추상적 의미를 나타내는 표현입니다.','시에서 새벽이 희망을 나타낸다.','대상이 문맥에서 어떤 의미를 갖는지 살핍니다.','새벽은 새로운 시작을 상징할 수 있습니다.','상징을 해석할 때 중요한 것은?',['문맥','글자 수','페이지 수'],0]],
+'영어':[
+['초등','현재형','반복되는 일이나 일반적인 사실을 나타냅니다.','I play soccer.','주어가 I이므로 동사 원형 play를 씁니다.','He plays soccer.에서는 -s를 붙입니다.','He ___ soccer.',['play','plays','playing'],1],
+['중등','현재진행형','지금 진행 중인 동작은 be동사와 동사-ing로 나타냅니다.','She is reading.','She에 맞는 be동사 is를 고릅니다.','read에 ing를 붙여 is reading이 됩니다.','They ___ playing.',['is','am','are'],2],
+['고등','가정법 과거','현재 사실과 다른 상황을 가정할 때 씁니다.','If I were a bird, I would fly.','if절에 과거형을 쓰고 주절에 would와 동사원형을 씁니다.','현재의 반대 상황을 가정합니다.','If I were you, I ___ go.',['would','am','did'],0]],
+'과학':[
+['초등','물의 상태 변화','물은 온도에 따라 고체, 액체, 기체로 변할 수 있습니다.','얼음이 물이 된다.','고체가 열을 받아 액체가 됩니다.','이 변화를 융해라고 합니다.','고체가 액체로 변하는 것은?',['응고','융해','기화'],1],
+['중등','원자와 이온','원자는 원자핵과 전자로 이루어지고 전자를 잃거나 얻으면 이온이 됩니다.','원자가 전자 하나를 잃는다.','음전하가 줄어듭니다.','양이온이 됩니다.','전자를 얻으면?',['양이온','음이온','항상 중성'],1],
+['고등','운동량','운동량은 물체의 질량과 속도의 곱입니다.','질량 2kg, 속도 3m/s','p=mv를 사용합니다.','p=2×3=6kg·m/s','질량 3kg, 속도 2m/s의 운동량 크기는?',['5','6','9'],1]],
+'사회':[
+['초등','민주주의','국민이 나라의 주인으로서 정치에 참여하는 원리입니다.','대표자를 선거로 뽑는다.','국민이 투표로 의사를 표현합니다.','선거는 민주주의의 중요한 제도입니다.','대표자를 뽑는 제도는?',['선거','기후','무역'],0],
+['중등','수요와 공급','수요는 사고자 하는 양, 공급은 팔고자 하는 양입니다.','인기 상품을 사려는 사람이 늘어난다.','다른 조건이 같고 공급이 일정하다고 가정합니다.','균형 가격이 상승할 수 있습니다.','수요가 뜻하는 것은?',['팔고자 하는 양','사고자 하는 양','생산 비용'],1],
+['고등','기회비용','어떤 선택으로 포기한 대안 중 가장 가치가 큰 것의 가치입니다.','공부 대신 운동을 선택한다.','포기한 대안 중 가장 가치가 큰 것을 찾습니다.','그 대안의 가치가 기회비용입니다.','기회비용은?',['포기한 최선의 대안 가치','모든 지출의 합','선택한 것의 가격만'],0]]]};
+function load(){let a=db[g('chSubject').value].filter(x=>x[0]===g('chLevel').value);g('chTopic').replaceChildren();a.forEach((x,i)=>{let o=document.createElement('option');o.value=i;o.textContent=x[1];g('chTopic').append(o)});show()}
+function current(){return db[g('chSubject').value].filter(x=>x[0]===g('chLevel').value)[Number(g('chTopic').value)]}
+function show(){let x=current();g('chBody').replaceChildren();g('chResult').replaceChildren();if(!x)return;[['개념 설명',x[2]],['예시',x[3]],['풀이 1단계',x[4]],['풀이 2단계',x[5]]].forEach(([h,t])=>{let p=document.createElement('p');let b=document.createElement('strong');b.textContent=h+' · ';p.append(b,document.createTextNode(t));g('chBody').append(p)})}
+g('chSubject').onchange=load;g('chLevel').onchange=load;g('chTopic').onchange=show;
+g('chQuiz').onclick=()=>{let x=current();if(!x)return;let d=g('chResult');d.replaceChildren();let p=document.createElement('p');p.textContent=x[6];d.append(p);x[7].forEach((v,i)=>{let b=document.createElement('button');b.textContent=v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(b=>b.disabled=true);let f=document.createElement('p');f.textContent=(i===x[8]?'정답! ':'오답. 정답: '+x[7][x[8]]+' · ')+x[5];d.append(f)};d.append(b)})};load();
+})();</script>
+
+</html>
