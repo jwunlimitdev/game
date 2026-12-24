@@ -14,6 +14,7 @@ TICKERS = [
     "034020.KS", "105560.KS", "055550.KS", "017670.KS",
     "030200.KS", "028260.KS", "AVGO", "AMD", "TSM",
     "BRK-B", "JPM", "WMT", "NFLX", "ORCL", "QCOM",
+    "SAP", "INTC", "DIS", "KO", "NKE",
 ]
 OUTPUT = Path("predix-vision/data/market-data.json")
 
