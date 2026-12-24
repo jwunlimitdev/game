@@ -59,7 +59,7 @@ const companies=[
 const $=s=>document.querySelector(s);
 let selected=0,view='all',quotes={},busy=false,selectedHorizon='1d';
 const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
-let favorites=load('pv4-favorite-tickers',load('pv2-favorites',[]).map(i=>companies[i]?.ticker).filter(Boolean)),forecastLog=load('pv3-forecast-log',{});
+let favorites=load('pv4-favorite-tickers',load('pv2-favorites',[]).map(i=>companies[i+5]?.ticker).filter(Boolean)),forecastLog=load('pv3-forecast-log',{});
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
 const fmt=(n,market)=>new Intl.NumberFormat(market==='KR'?'ko-KR':'en-US',{minimumFractionDigits:market==='KR'?0:2,maximumFractionDigits:market==='KR'?0:2}).format(n)+(market==='KR'?'원':' USD');
 const dateFmt=ts=>new Date(ts*1000).toLocaleDateString('ko-KR',{year:'numeric',month:'2-digit',day:'2-digit'});
@@ -308,7 +308,12 @@ function validateNews(c,q){
  return {count:returns.length,mean:returns.length?returns.reduce((a,b)=>a+b,0)/returns.length:0,message:returns.length<30?'표본 부족: 뉴스 효과를 판단할 수 없습니다. 최소 30개 거래일 관찰과 별도 검증이 필요합니다.':'관찰 표본 확보. 뉴스 미반영 기준 모델과의 별도 시계열 검증이 필요합니다.'};
 }
 let sentimentCache=null;
-fetch('./data/news-sentiment.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(v=>{sentimentCache=v;if(v&&selected>=0){if(quotes[companies[selected]?.ticker])fetchQuote(companies[selected]).then(()=>show(selected)).catch(()=>show(selected));else show(selected);}}).catch(()=>{});
+fetch('./data/news-sentiment.json',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(async v=>{
+ sentimentCache=v;if(!v)return;
+ const i=selected,c=companies[i];
+ if(c&&quotes[c.ticker]){try{await fetchQuote(c);}catch{}}
+ if(selected===i)show(i);
+}).catch(()=>{});
 function newsPanel(c){
  const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
  const title=document.createElement('h3');title.textContent='📰 기업 관련 최신 뉴스';section.appendChild(title);
