@@ -524,40 +524,71 @@ const downHeadlines=[
 ];
 const pickOne=arr=>arr[Math.floor(Math.random()*arr.length)];
 
+/* ---------- 시장 시뮬레이션 2.0: 공통 충격 + 업종 + 개별 재료 ---------- */
+const sectorGroups={
+ 반도체:"005930 000660 NVDA AMD INTC AVGO QCOM TXN AMAT MU ASML TSM ARM SMCI",
+ 자동차:"005380 000270 012330 TSLA F GM RIVN TM HMC BYDDY NIO LI",
+ 금융:"105560 055550 086790 316140 138040 032830 000810 JPM V MA BAC WFC GS MS C AXP BLK SCHW HSBC MUFG",
+ 에너지:"015760 096770 034020 ENPH FSLR SEDG XOM CVX COP SLB SHEL BP TTE",
+ 바이오:"207940 LLY UNH PFE JNJ MRK ABBV TMO DHR ABT BMY AMGN GILD CVS MDT ISRG NVO AZN SNY",
+ 인터넷:"035420 035720 293490 259960 263750 036570 251270 GOOGL META AMZN NFLX UBER ABNB SHOP RBLX DIS NTDOY",
+ 소프트웨어:"018260 MSFT ORCL CRM ADBE IBM INTU SNOW NOW WDAY DDOG MDB SAP",
+ 산업:"329180 009540 012450 042660 010140 011200 028050 000720 BA CAT GE HON UPS FDX UNP DE",
+ 소비재:"051900 033780 WMT PG COST KO PEP MCD NKE SBUX HD LOW TGT TJX ROST",
+};
+const sectorOf=s=>Object.keys(sectorGroups).find(k=>sectorGroups[k].split(" ").includes(s.id))||"기타";
+const shockEvents=[
+ {title:"기준금리 인하 기대",market:.009,sector:{금융:-.003,소프트웨어:.008,인터넷:.006},why:"성장주에 대한 기대가 커졌습니다."},
+ {title:"물가 상승 우려",market:-.012,sector:{소비재:-.008,금융:.003},why:"물가와 금리 부담으로 투자 심리가 약해졌습니다."},
+ {title:"반도체 수요 확대",market:.002,sector:{반도체:.018},why:"반도체 업종의 실적 기대가 높아졌습니다."},
+ {title:"전기차 판매 둔화",market:-.003,sector:{자동차:-.018},why:"자동차 업종에 수요 둔화 우려가 반영됐습니다."},
+ {title:"국제 유가 상승",market:-.003,sector:{에너지:.014,자동차:-.007},why:"에너지 업종과 운송 관련 업종의 흐름이 엇갈렸습니다."},
+ {title:"기업 투자 확대",market:.006,sector:{산업:.012,소프트웨어:.008},why:"설비 투자 확대 기대가 시장에 반영됐습니다."},
+ {title:"시장 관망세",market:0,sector:{},why:"뚜렷한 방향 없이 종목별로 움직였습니다."},
+ {title:"경기 둔화 우려",market:-.009,sector:{산업:-.009,금융:-.006,소비재:.004},why:"경기 민감 업종에 매도세가 나타났습니다."},
+ {title:"소비 회복 기대",market:.005,sector:{소비재:.012,인터넷:.005},why:"소비 관련 기업에 관심이 늘었습니다."}
+];
+let marketTrend=0;
 function nextDay(){
  day++;
- const ev=pickOne(marketEvents);
+ const ev=pickOne(shockEvents);
+ marketTrend=marketTrend*.55+(Math.random()-.5)*.009;
+ const common=ev.market+marketTrend;
+ const sectorNoise={};
+ const companyNews=[];
  stocks.forEach(s=>{
-  let shock=(Math.random()-.5)*s.vol*2;
-  if(Math.random()<.10)shock+=(Math.random()-.5)*.12;
-  const old=s.price,t=tickOf(old);
-  s.price=Math.max(t,Math.round(old*(1+shock)/t)*t);
+  const sector=sectorOf(s);
+  if(sectorNoise[sector]===undefined)sectorNoise[sector]=(Math.random()-.5)*.012;
+  const old=s.price;
+  const surprise=Math.random()<.07?(Math.random()-.5)*.10:0;
+  const individual=(Math.random()-.5)*s.vol*.65;
+  const change=common+(ev.sector[sector]||0)+sectorNoise[sector]+individual+surprise;
+  const limit=s.market==="국내"?.30:.25;
+  const bounded=Math.max(-limit,Math.min(limit,change));
+  const t=tickOf(old);
+  const lower=Math.max(t,Math.ceil(old*(1-limit)/t)*t);
+  const upper=Math.max(lower,Math.floor(old*(1+limit)/t)*t);
+  s.price=Math.max(lower,Math.min(upper,Math.round(old*(1+bounded)/t)*t));
   s.change=(s.price/old-1)*100;
   s.history.push(s.price);
-  if(s.history.length>30)s.history.shift();
+  if(s.history.length>120)s.history.shift();
+  if(Math.abs(surprise)>.025){
+   const good=surprise>0;
+   companyNews.push({text:s.name+" · "+(good?"실적 기대 상향":"실적 전망 우려"),detail:"가상 기업 뉴스 · "+pct(s.change),stockId:s.id});
+  }
  });
-
- const sortedUp=[...stocks].sort((a,b)=>b.change-a.change);
- const best=sortedUp[0],worst=sortedUp[sortedUp.length-1];
+ const sorted=[...stocks].sort((a,b)=>b.change-a.change);
+ const best=sorted[0],worst=sorted[sorted.length-1];
+ const avg=stocks.reduce((a,s)=>a+s.change,0)/stocks.length;
  const today=[
-  {text:ev[0],detail:ev[1]},
-  {text:`강세: ${best.name} (${pct(best.change)})`,detail:"오늘 가장 많이 오른 종목 · 눌러서 차트 보기",stockId:best.id},
-  {text:`약세: ${worst.name} (${pct(worst.change)})`,detail:"오늘 가장 많이 내린 종목 · 눌러서 차트 보기",stockId:worst.id}
+  {text:"📰 "+ev.title,detail:ev.why+" (가상 뉴스)"},
+  {text:"시장 평균 "+pct(avg),detail:"전체 종목 등락률 단순 평균"},
+  {text:"강세: "+best.name+" ("+pct(best.change)+")",detail:"눌러서 차트 보기",stockId:best.id},
+  {text:"약세: "+worst.name+" ("+pct(worst.change)+")",detail:"눌러서 차트 보기",stockId:worst.id},
+  ...companyNews.slice(0,3)
  ];
-
- /* 변동폭이 큰 종목 중 2개를 골라 개별 뉴스 생성 */
- const movers=[...stocks]
-   .filter(s=>s.id!==best.id&&s.id!==worst.id)
-   .sort((a,b)=>Math.abs(b.change)-Math.abs(a.change))
-   .slice(0,12);
- for(let i=0;i<2&&movers.length;i++){
-  const s=movers.splice(Math.floor(Math.random()*movers.length),1)[0];
-  const tpl=s.change>=0?pickOne(upHeadlines):pickOne(downHeadlines);
-  today.push({text:tpl(s.name),detail:`${pct(s.change)} · ${s.market} 종목 · 눌러서 차트 보기`,stockId:s.id});
- }
-
  const stamped=today.map(x=>({...x,day}));
- newsLog=[...stamped,...newsLog].slice(0,80);
+ newsLog=[...stamped,...newsLog].slice(0,120);
  renderNews(stamped);
  renderAll();
 }
