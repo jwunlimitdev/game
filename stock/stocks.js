@@ -209,7 +209,7 @@ BYDDY|BYD|84000|0.05
 SPCX|스페이스X|180000|0.08`;
 
 /* 보조 안내 문구 (코드 옆에 표시) */
-const notes={SPCX:"비상장 · 게임용 시세"};
+const notes={SPCX:"NASDAQ · 상장 가상 시나리오"};
 
 const parseRaw=(raw,market)=>raw.trim().split("\n").map(line=>{
  const [id,name,price,vol]=line.split("|");
