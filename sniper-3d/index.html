@@ -223,9 +223,34 @@
 <button id="baseReturn" type="button">기지 복귀</button>
 <div id="ov"></div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
 <script>
+(async () => {
+  function startupError(message) {
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;inset:0;z-index:99999;background:#111826;color:white;display:grid;place-content:center;padding:24px;text-align:center;font:16px sans-serif';
+    const p = document.createElement('p'); p.textContent = message; panel.appendChild(p);
+    const retry = document.createElement('button'); retry.textContent = '다시 시도';
+    retry.style.cssText = 'padding:14px 24px;font-size:18px;cursor:pointer;touch-action:manipulation';
+    retry.onclick = () => location.reload(); panel.appendChild(retry); document.body.appendChild(panel);
+  }
+  function loadLibrary(url) {
+    return new Promise(resolve => {
+      const script = document.createElement('script');
+      let finished = false;
+      const done = ok => { if (finished) return; finished = true; clearTimeout(timer); script.onload = script.onerror = null; if (!ok) script.remove(); resolve(ok); };
+      const timer = setTimeout(() => done(false), 12000);
+      script.onload = () => done(typeof window.THREE !== 'undefined');
+      script.onerror = () => done(false);
+      script.src = url; document.head.appendChild(script);
+    });
+  }
+  if (!window.THREE) {
+    for (const url of ['https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js']) {
+      if (await loadLibrary(url)) break;
+    }
+  }
+  if (!window.THREE) { startupError('3D 화면을 불러오지 못했습니다. 인터넷 연결을 확인하고 다시 시도하세요.'); return; }
+  try {
 (() => {
   const $ = id => document.getElementById(id);
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -290,7 +315,7 @@
 
   // ---------- 씬 ----------
   const renderer = new THREE.WebGLRenderer({ antialias: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio || 1, isTouch ? 1.25 : 2));
   renderer.setSize(innerWidth, innerHeight);
   document.body.prepend(renderer.domElement);
   const cvs = renderer.domElement;
@@ -1744,6 +1769,11 @@
   // 시작 시 메뉴
   openMenu('mission');
   requestAnimationFrame(loop);
+})();
+  } catch (error) {
+    console.error('3D startup error', error);
+    startupError('3D 화면을 시작하지 못했습니다. 브라우저의 WebGL 지원을 확인하고 다시 시도하세요.');
+  }
 })();
 </script>
 </body>
