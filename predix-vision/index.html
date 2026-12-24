@@ -333,6 +333,32 @@ function newsPanel(c){
  if(!items.length){const p=document.createElement('p');p.className='muted';p.textContent='표시할 뉴스가 없습니다. 자동 수집 상태를 확인하세요.';section.appendChild(p);}
  const p=document.createElement('p');p.className='muted';p.textContent='뉴스 제목의 키워드만 사용한 별도 시나리오입니다. 실제 영향이나 인과관계는 검증되지 않았습니다.';section.appendChild(p);return section;
 }
+function explanationPanel(c,q){
+ const section=document.createElement('section');section.className='panel';section.style.marginTop='14px';
+ const add=(tag,txt)=>{const el=document.createElement(tag);el.textContent=txt;section.appendChild(el);};
+ add('h3','📊 왜 오르거나 떨어질까?');
+ if(!q){add('p','시세와 학습 결과가 필요합니다.');return section;}
+ const f=q.forecasts?.[selectedHorizon],days={'1d':1,'1w':5,'1m':21,'1y':252}[selectedHorizon],m=mlCache?.symbols?.[c.ticker]?.[String(days)];
+ if(Number.isFinite(q.prev)&&q.prev>0){
+  const change=(q.price/q.prev-1)*100;
+  add('p','최근 실제 종가 변화: '+(change>=0?'+':'')+change.toFixed(2)+'% (전 거래일 대비)');
+ }
+ if(!f||!m||m.sourceTs!==q.ts){add('p','예측 설명 대기: 최신 학습 결과와 시세 기준일이 일치해야 합니다.');return section;}
+ add('p','AI 예상 방향: '+(f.change>0?'상승':f.change<0?'하락':'보합')+' · '+(f.change>=0?'+':'')+f.change.toFixed(2)+'%');
+ add('h4','모델별 예측 근거');
+ for(const name of ['XGBoost','LightGBM','LSTM','Transformer']){
+  const ratio=m.ratios?.[name],w=m.weights?.[name];
+  if(!Number.isFinite(ratio)||!Number.isFinite(w))continue;
+  const pct=(ratio-1)*100;
+  add('p',name+' · '+(pct>=0?'+':'')+pct.toFixed(2)+'% · 앙상블 가중치 '+(w*100).toFixed(1)+'%');
+ }
+ if(m.regime)add('p','시장 상태(HMM): '+m.regime+' (과거 수익률 기반 분류)');
+ const n=sentimentAdjustment(c.ticker,days);
+ add('p','뉴스 감성 보정: '+(n.adjustment>=0?'+':'')+(n.adjustment*100).toFixed(3)+'% · 유효 뉴스 '+n.count+'건');
+ add('p','뉴스 보정은 실험적 규칙이며 실제 주가에 미친 영향으로 확인된 것은 아닙니다.');
+ add('p','위 내용은 모델의 예측 방향과 구성 요소입니다. 실제 주가가 움직인 원인은 공시·실적·금리·시장 상황 등을 별도로 확인해야 하며, 모델별 수치는 인과관계를 증명하지 않습니다.');
+ return section;
+}
 function show(i){
  selected=i;const c=companies[i];render();const d=$('#detail');
  if(c.market==='private'){d.innerHTML='<div class="detailhead"><div><span class="symbol">PRIVATE COMPANY · NOT PUBLICLY TRADED</span><h2>'+c.name+'</h2><div class="muted">'+c.sector+'</div></div><span class="pill">비상장</span></div><h3>공개 주가·예측 주가 없음</h3><p class="muted">'+c.reason+'</p>';return;}
@@ -342,6 +368,7 @@ function show(i){
   const note=document.createElement('p');note.className='notice';
   note.textContent='검증 결과 현재가 유지 모델이 선택될 수 있습니다. 보합은 확정된 전망이 아닙니다.';d.appendChild(note);
  }
+ d.appendChild(explanationPanel(c,q));
  d.appendChild(mlPanel(c,q));
  d.appendChild(newsPanel(c));
  if(q&&activeForecast){
