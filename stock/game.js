@@ -567,7 +567,16 @@ function nextDay(silent=false){
  const spacexListed=day===SPCX_LIST_DAY && !stocks.some(s=>s.id==="SPCX");
  syncSpaceXListing();
  if(spacexListed)fillChartSelect();
- const ev=pickOne(shockEvents);
+ // 특별 시장 이벤트: 10거래일마다 업종별 이슈 발생
+ const specialEvents=[
+  {title:"🤖 AI 반도체 수주 대박",market:.002,sector:{반도체:.045,소프트웨어:.018},why:"AI 인프라 계약 소식으로 관련 업종이 강세입니다."},
+  {title:"⚡ 전기차 배터리 공급 계약",market:.001,sector:{자동차:.025,에너지:.018},why:"대규모 공급 계약 기대가 반영됐습니다."},
+  {title:"📉 글로벌 경기 충격",market:-.025,sector:{산업:-.018,자동차:-.012},why:"경기 둔화 우려로 시장이 약세입니다."},
+  {title:"🚀 우주산업 투자 확대",market:.003,sector:{산업:.028,기타:.015},why:"우주산업 투자 확대 소식이 전해졌습니다."},
+  {title:"🏦 금리 깜짝 인하",market:.018,sector:{금융:-.008,인터넷:.018,소프트웨어:.015},why:"금리 인하로 성장주에 매수세가 유입됐습니다."},
+  {title:"🌍 원자재 공급 차질",market:-.006,sector:{에너지:.035,산업:-.015},why:"원자재 가격 상승으로 업종별 흐름이 엇갈렸습니다."}
+ ];
+ const ev=day%10===0?pickOne(specialEvents):pickOne(shockEvents);
  marketTrend=marketTrend*.55+(Math.random()-.5)*.009;
  const common=ev.market+marketTrend;
  const sectorNoise={};
