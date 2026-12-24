@@ -15,7 +15,18 @@ def run(entry,h):
     r=np.diff(np.log(c),prepend=np.log(c[0]))
     origins=np.arange(25,len(c))
     S=np.array([r[i-19:i+1] for i in origins])
-    X=np.array([[r[i],r[i-4:i+1].sum(),r[i-9:i+1].sum(),r[i-19:i+1].sum(),r[i-19:i+1].std()] for i in origins])
+    # Features use only information available at each forecast origin.
+    volume=np.asarray(entry.get("volume",[]),dtype=float)
+    if len(volume)!=len(c): volume=np.zeros_like(c)
+    volume=np.nan_to_num(volume,nan=0.0,posinf=0.0,neginf=0.0)
+    volume=np.maximum(volume,0)
+    def features(i):
+        recent=r[i-19:i+1]
+        avg=float(np.mean(volume[i-19:i+1]))
+        return [r[i],r[i-4:i+1].sum(),r[i-9:i+1].sum(),recent.sum(),
+                recent.std(),r[i-4:i+1].std(),r[i-19:i+1].min(),
+                r[i-19:i+1].max(),float(volume[i]/avg-1) if avg>0 else 0.0]
+    X=np.array([features(i) for i in origins],dtype=float)
     split=int(len(c)*.6)
     test_start=int(len(c)*.8)
     tr=np.where(origins+h<split)[0]
