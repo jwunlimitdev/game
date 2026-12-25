@@ -244,7 +244,10 @@ function load(){let n=grades.indexOf(g('tbGrade').value),t=Number(g('tbTerm').va
 units=names[s][n][t].map(name=>{if(s==='수학'){let u=mathUnits.find(x=>x[0]===name);return u||(more[name]?[name,...more[name]]:null)}
 let j=other[s].findIndex(x=>x[0]===name);return j<0?null:other[s][j].concat(advanced[s][j]);}).filter(Boolean);
 g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
-function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}
+function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length;
+ let rb=g('tbReview');if(!rb){rb=document.createElement('button');rb.id='tbReview';g('tbProgress').after(rb);rb.onclick=startReview}
+ let count=(reviewStore()[reviewKey()]||[]).length;rb.hidden=!count;rb.textContent='📕 이 단원 오답 복습 ('+count+'문제)';
+ }
 
 let confirmSet=[],confirmIndex=0,correct=0,wrong=[],reviewMode=false;
 function reviewStore(){try{return JSON.parse(localStorage.getItem('jwStudyReview')||'{}')}catch(e){return {}}}
