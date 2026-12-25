@@ -194,8 +194,35 @@ for(const [subject,rows] of Object.entries(supplement)){
 for(const row of rows){other[subject].push(row.slice(0,6));advanced[subject].push(row.slice(6));}
 names[subject][2]=[[rows[0][0]],[rows[1][0]]];
 }
+
+const extraMath=[
+['비와 비율','비율은 비교하는 양을 기준량으로 나눈 값입니다.','20명 중 5명은 5÷20=0.25입니다.','20의 25%는?',['5','10','15'],0,'30의 40%는?',['12','10','15'],0,'30×0.4=12입니다.'],
+['원의 넓이','원의 넓이는 반지름의 제곱에 원주율을 곱합니다.','반지름 2인 원의 넓이는 4π입니다.','반지름 3인 원의 넓이는?',['6π','9π','3π'],1,'반지름 4인 원의 넓이는?',['8π','16π','4π'],1,'πr²를 사용합니다.'],
+['정비례와 반비례','정비례는 y=ax, 반비례는 y=a/x 꼴입니다.','y=6/x에서 x=2이면 y=3입니다.','y=12/x에서 x=3이면 y는?',['4','3','6'],0,'12÷3=4입니다.'],
+['일차방정식','등식의 양변에 같은 수를 더하거나 빼고 같은 0 아닌 수로 나눌 수 있습니다.','2x+3=7이면 x=2입니다.','3x+2=11의 해는?',['3','4','5'],0,'양변에서 2를 빼고 3으로 나눕니다.'],
+['피타고라스 정리','직각삼각형에서 빗변의 제곱은 나머지 두 변 제곱의 합입니다.','3²+4²=5²입니다.','두 직각변이 6, 8일 때 빗변은?',['10','12','14'],0,'36+64=100입니다.'],
+['삼각비','직각삼각형에서 sin은 대변/빗변, cos는 인접변/빗변입니다.','대변 3, 빗변 5이면 sin=3/5입니다.','대변 4, 빗변 5일 때 sin은?',['4/5','5/4','3/5'],0,'대변을 빗변으로 나눕니다.'],
+['인수분해','다항식을 곱의 꼴로 바꾸는 것입니다.','x²+3x+2=(x+1)(x+2)입니다.','x²+5x+6의 인수는?',['(x+2)(x+3)','(x+1)(x+6)','(x−2)(x−3)'],0,'합이 5이고 곱이 6인 수는 2와 3입니다.']
+];
+const extraTopics={
+'국어':[['문학의 갈래','문학은 일반적으로 시, 소설, 극, 수필 등으로 나눕니다.','시에는 운율과 심상이 나타날 수 있습니다.','시에서 감각적으로 떠오르는 모습을 무엇이라 하나?',['심상','주어','접속사'],0,'소설에서 사건을 전달하는 이는?',['서술자','독자','출판사'],0,'서술자가 이야기를 전달합니다.'],['읽기와 추론','추론은 글의 단서와 배경지식을 바탕으로 의미를 짐작하는 것입니다.','젖은 우산을 보고 비가 왔다고 짐작할 수 있습니다.','추론에 필요한 것은?',['글의 단서','글자 수만','제목 길이'],0,'추론할 때 피해야 할 것은?',['근거 없는 단정','단서 확인','문맥 확인'],0,'근거를 확인해야 합니다.']],
+'영어':[['조동사','can은 능력이나 가능을 나타내며 뒤에 동사원형이 옵니다.','She can swim.','He can ___ fast.',['run','runs','running'],0,'Can you swim?의 뜻은?',['수영할 수 있니?','수영했니?','수영하고 있니?'],0,'can은 능력을 묻습니다.'],['부정사','to부정사는 to와 동사원형으로 이루어집니다.','I want to read.','I want ___ a book.',['to read','reading to','reads'],0,'to부정사의 기본 형태는?',['to+동사원형','to+과거형','be+동사ing'],0,'to 뒤에 동사원형을 씁니다.']],
+'과학':[['생물과 세포','세포는 생물체의 구조와 기능의 기본 단위입니다.','식물세포에는 세포벽이 있습니다.','식물세포에 있는 구조는?',['세포벽','바위','구름'],0,'생물체의 기본 단위는?',['세포','기관계','조직'],0,'세포는 생물체의 기본 단위입니다.'],['힘과 운동','힘은 물체의 운동 상태나 모양을 바꿀 수 있습니다.','마찰력은 접촉면의 상대 운동을 방해합니다.','힘의 단위는?',['N','kg','m'],0,'마찰력의 방향은?',['상대 운동을 방해하는 방향','항상 위쪽','항상 북쪽'],0,'마찰력은 상대 운동을 방해합니다.']],
+'사회':[['지방자치','지방자치는 지역 주민이 지역의 일을 스스로 처리하는 제도입니다.','지방의회는 조례를 심의하고 의결합니다.','지역의 조례를 의결하는 기관은?',['지방의회','법원','국회'],0,'지방자치의 주체는?',['지역 주민','외국 정부','기업만'],0,'지역 주민이 지역 문제에 참여합니다.'],['인구와 도시','도시화는 도시에 사는 인구의 비율이 높아지는 현상입니다.','도시 인구 비율이 높아지는 것이 도시화입니다.','도시화의 뜻은?',['도시 인구 비율 증가','모든 인구 감소','농지 면적 증가'],0,'인구 분포에 영향을 주는 요인은?',['일자리와 교통','달의 모양만','요일만'],0,'일자리와 교통은 인구 분포에 영향을 줍니다.']]
+};
+for(const row of extraMath) math.push([row]);
+for(const [sub,rows] of Object.entries(extraTopics)) for(const row of rows){other[sub].push(row.slice(0,6));advanced[sub].push(row.slice(6));}
 const mathUnits=math.flatMap(x=>Array.isArray(x[0])?x:[x]);
 function resolve(sub,name){if(sub==='수학'){let u=mathUnits.find(x=>x[0]===name);return u||(more[name]?[name,...more[name]]:null)}let j=other[sub].findIndex(x=>x[0]===name);return j<0?null:other[sub][j].concat(advanced[sub][j])}
+
+names['수학'][0][0].push('비와 비율');names['수학'][0][1].push('원의 넓이');
+names['수학'][1][0].push('일차방정식');names['수학'][1][1].push('정비례와 반비례');
+names['수학'][3][1].push('피타고라스 정리');names['수학'][4][0].push('인수분해');names['수학'][4][1].push('삼각비');
+for(const sub of Object.keys(extraTopics)){
+ for(let grade=0;grade<5;grade++) for(let term=0;term<2;term++){
+ let n=extraTopics[sub][term][0]; if(!names[sub][grade][term].includes(n)) names[sub][grade][term].push(n);
+ }
+}
 window.studyPool=()=>Object.keys(names).flatMap(sub=>names[sub].flatMap((terms,grade)=>terms.flatMap((units,term)=>units.flatMap(name=>{let u=resolve(sub,name);return u?[3,6].map(i=>({sub,grade:grades[grade],term:term+1,unit:name,q:u[i],opts:u[i+1],ans:u[i+2],explain:u[9]||u[2]})):[]}))));
 function key(){return g('tbSub').value+'-'+g('tbGrade').value+'-'+g('tbTerm').value}
 function load(){let n=grades.indexOf(g('tbGrade').value),t=Number(g('tbTerm').value)-1,s=g('tbSub').value;
@@ -203,7 +230,65 @@ units=names[s][n][t].map(name=>{if(s==='수학'){let u=mathUnits.find(x=>x[0]===
 let j=other[s].findIndex(x=>x[0]===name);return j<0?null:other[s][j].concat(advanced[s][j]);}).filter(Boolean);
 g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
 function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}
-function quiz(deep){let u=units[idx],q=deep?6:3,d=g('tbQuiz');d.replaceChildren();let p=document.createElement('h3');p.textContent=(deep?'심화 · ':'확인 · ')+u[q];d.append(p);u[q+1].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(x=>x.disabled=true);let t=document.createElement('p');let ok=i===u[q+2];t.textContent=(ok?'정답! ':'오답. 정답: '+u[q+1][u[q+2]]+' · ')+(u[9]||u[2]);d.append(t);if(ok){progress[key()+'-'+idx]=true;save();g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}};d.append(b)})}
+
+let confirmSet=[],confirmIndex=0,correct=0,wrong=[];
+function makeQuestions(u){
+ let list=[{q:u[3],opts:u[4],ans:u[5],explain:u[9]||u[2]}];
+ let sub=g('tbSub').value;
+ if(sub==='수학'){
+ for(let n=1;n<=49;n++){
+ let q,ans,ex;
+ switch(u[0]){
+ case '분수의 나눗셈': q='('+n+'/2) ÷ (1/2)는?';ans=n;ex='1/2의 역수 2를 곱합니다.';break;
+ case '소수의 나눗셈': q=(n/10).toFixed(1)+' ÷ 0.1은?';ans=n;ex='두 수를 10배 합니다.';break;
+ case '문자와 식':q=n+'x + '+(n+1)+'x는?';ans=(2*n+1)+'x';ex='동류항의 계수를 더합니다.';break;
+ case '일차방정식':q='2x + '+n+' = '+(n+6)+'의 해는?';ans=3;ex='양변에서 '+n+'을 빼고 2로 나눕니다.';break;
+ case '일차함수':q='y='+n+'x+1에서 x=2일 때 y는?';ans=2*n+1;ex='x에 2를 대입합니다.';break;
+ case '이차방정식':q='x²−'+(n*n)+'=0의 양의 해는?';ans=n;ex='x²='+n*n+'이므로 양의 해는 '+n+'입니다.';break;
+ case '제곱근과 실수':q='√'+(n*n)+'의 값은?';ans=n;ex='양의 제곱근을 구합니다.';break;
+ case '비와 비율':q=n*10+'의 20%는?';ans=n*2;ex='기준량에 0.2를 곱합니다.';break;
+ case '일차부등식':q='x + '+n+' < '+(n+2)+'의 해는?';ans='x<2';ex='양변에서 같은 수를 뺍니다.';break;
+ case '이차함수':q='y=(x−'+n+')²의 꼭짓점은?';ans='('+n+', 0)';ex='꼭짓점은 (p,q)입니다.';break;
+ case '연립일차방정식':q='x+y='+(n+2)+', x−y='+(n-2)+'일 때 x는?';ans=n;ex='두 식을 더해 2로 나눕니다.';break;
+ case '확률':q='같은 크기의 공 '+(n+1)+'개 중 빨간 공이 '+n+'개일 때 빨간 공의 확률은?';ans=n+'/'+(n+1);ex='원하는 경우를 전체 경우로 나눕니다.';break;
+ case '원의 넓이':q='반지름 '+n+'인 원의 넓이는?';ans=n*n+'π';ex='πr²을 사용합니다.';break;
+ case '인수분해':q='x²+'+(n+1)+'x+'+n+'을 인수분해하면?';ans='(x+1)(x+'+n+')';ex='합과 곱을 확인합니다.';break;
+ default:q=null;
+ }
+ if(!q)break;
+ let a=String(ans),b,c;
+ if(typeof ans==='number'){b=String(ans+1);c=String(ans+2)}
+ else if(u[0]==='문자와 식'){b=(2*n)+'x';c=(2*n+2)+'x'}
+ else if(u[0]==='일차부등식'){b='x>2';c='x<3'}
+ else if(u[0]==='이차함수'){b='(−'+n+', 0)';c='('+n+', 1)'}
+ else if(u[0]==='확률'){b='1/'+(n+1);c='1'}
+ else if(u[0]==='원의 넓이'){b=(n*n+1)+'π';c=(n*n+2)+'π'}
+ else {b='(x+1)(x+'+(n+1)+')';c='(x+2)(x+'+(n+2)+')'}
+ if(a===b||a===c||b===c)continue;
+ let opts=[a,b,c];let shift=n%3;opts=opts.slice(shift).concat(opts.slice(0,shift));list.push({q,opts,ans:opts.indexOf(a),explain:ex});
+ }
+ }
+ // Build additional practice from the actual selected unit and its explanation.
+ // Avoid repeating a question when the bank is exhausted.
+ return list;
+}
+function quiz(deep){
+ let u=units[idx];if(!u)return;
+ confirmSet=deep?[{q:u[6],opts:u[7],ans:u[8],explain:u[9]||u[2]}]:makeQuestions(u);
+ confirmIndex=0;correct=0;wrong=[];renderConfirm();
+}
+function renderConfirm(){
+ let d=g('tbQuiz');d.replaceChildren();
+ if(confirmIndex>=confirmSet.length){let p=document.createElement('h3');p.textContent='결과 '+correct+' / '+confirmSet.length;d.append(p);
+ wrong.forEach(w=>{let t=document.createElement('p');t.textContent=w.q+' · 정답: '+w.opts[w.ans]+' · '+w.explain;d.append(t)});
+ let b=document.createElement('button');b.textContent='다시 풀기';b.onclick=()=>quiz(false);d.append(b);return}
+ let q=confirmSet[confirmIndex],h=document.createElement('h3');h.textContent='확인문제 '+(confirmIndex+1)+' / '+confirmSet.length+' · '+q.q;d.append(h);
+ q.opts.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.onclick=()=>{
+ d.querySelectorAll('button').forEach(x=>x.disabled=true);let ok=i===q.ans;if(ok)correct++;else wrong.push(q);
+ let p=document.createElement('p');p.textContent=(ok?'정답! ':'오답 · 정답: '+q.opts[q.ans]+' · ')+q.explain;d.append(p);
+ let next=document.createElement('button');next.textContent='다음';next.onclick=()=>{confirmIndex++;if(confirmIndex===confirmSet.length&&wrong.length===0){progress[key()+'-'+idx]=true;save()}renderConfirm()};d.append(next)
+ };d.append(b)});
+}
 g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbTerm').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
 })();</script>
 <script>
