@@ -246,7 +246,12 @@ let j=other[s].findIndex(x=>x[0]===name);return j<0?null:other[s][j].concat(adva
 g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
 function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}
 
-let confirmSet=[],confirmIndex=0,correct=0,wrong=[];
+let confirmSet=[],confirmIndex=0,correct=0,wrong=[],reviewMode=false;
+function reviewStore(){try{return JSON.parse(localStorage.getItem('jwStudyReview')||'{}')}catch(e){return {}}}
+function saveReview(v){try{localStorage.setItem('jwStudyReview',JSON.stringify(v))}catch(e){}}
+function reviewKey(){return key()+'-'+idx}
+function startReview(){let saved=reviewStore()[reviewKey()];if(!saved||!saved.length)return;reviewMode=true;confirmSet=saved;confirmIndex=0;correct=0;wrong=[];renderConfirm()}
+
 function makeQuestions(u){
  let list=[{q:u[3],opts:u[4],ans:u[5],explain:u[9]||u[2]}];
  let sub=g('tbSub').value;
@@ -288,6 +293,7 @@ function makeQuestions(u){
  return list;
 }
 function quiz(deep){
+ reviewMode=false;
  let u=units[idx];if(!u)return;
  confirmSet=deep?[{q:u[6],opts:u[7],ans:u[8],explain:u[9]||u[2]}]:makeQuestions(u).slice(0,5);
  if(!deep){
@@ -305,14 +311,22 @@ function quiz(deep){
 }
 function renderConfirm(){
  let d=g('tbQuiz');d.replaceChildren();
- if(confirmIndex>=confirmSet.length){let p=document.createElement('h3');p.textContent='결과 '+correct+' / '+confirmSet.length;d.append(p);
+ if(confirmIndex>=confirmSet.length){
+ let store=reviewStore(),rk=reviewKey();
+ if(reviewMode){if(wrong.length)store[rk]=wrong;else delete store[rk]}
+ else if(wrong.length){let prev=store[rk]||[];store[rk]=[...prev,...wrong].filter((v,i,a)=>a.findIndex(w=>w.q===v.q)===i)}
+ saveReview(store);
+ let p=document.createElement('h3');p.textContent='결과 '+correct+' / '+confirmSet.length+' · '+Math.round(correct/confirmSet.length*100)+'점';d.append(p);
+ let status=document.createElement('p');status.textContent=correct===confirmSet.length?'🎉 전부 정답!':'오답을 복습해 보세요.';d.append(status);
+ if((store[rk]||[]).length){let rb=document.createElement('button');rb.textContent='📕 저장된 오답 복습 ('+store[rk].length+'문제)';rb.onclick=startReview;d.append(rb)}
+
  wrong.forEach(w=>{let t=document.createElement('p');t.textContent=w.q+' · 정답: '+w.opts[w.ans]+' · '+w.explain;d.append(t)});
  let b=document.createElement('button');b.textContent='다시 풀기';b.onclick=()=>quiz(false);d.append(b);return}
- let q=confirmSet[confirmIndex],h=document.createElement('h3');h.textContent='확인문제 '+(confirmIndex+1)+' / '+confirmSet.length+' · '+q.q;d.append(h);
+ let q=confirmSet[confirmIndex],h=document.createElement('h3');h.textContent=(reviewMode?'오답 복습 ':'확인문제 ')+(confirmIndex+1)+' / '+confirmSet.length+' · '+q.q;d.append(h);
  q.opts.forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.onclick=()=>{
  d.querySelectorAll('button').forEach(x=>x.disabled=true);let ok=i===q.ans;if(ok)correct++;else wrong.push(q);
  let p=document.createElement('p');p.textContent=(ok?'정답! ':'오답 · 정답: '+q.opts[q.ans]+' · ')+q.explain;d.append(p);
- let next=document.createElement('button');next.textContent='다음';next.onclick=()=>{confirmIndex++;if(confirmIndex===confirmSet.length&&wrong.length===0){progress[key()+'-'+idx]=true;save()}renderConfirm()};d.append(next)
+ let next=document.createElement('button');next.textContent='다음';next.onclick=()=>{confirmIndex++;if(!reviewMode&&confirmIndex===confirmSet.length&&wrong.length===0){progress[key()+'-'+idx]=true;save()}renderConfirm()};d.append(next)
  };d.append(b)});
 }
 g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbTerm').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
