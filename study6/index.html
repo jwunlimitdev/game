@@ -271,4 +271,43 @@ nav.forEach(b=>b.addEventListener('click',()=>{h.classList.remove('active');if(b
 g('examExit').addEventListener('click',()=>{quiz.classList.add('hidden');home.hidden=false;exam.hidden=true});
 h.click();
 })();
+</script><script>
+(()=>{
+const g=id=>document.getElementById(id);
+const details={
+'분수의 나눗셈':['나눗셈은 어떤 수에 몇 배가 들어 있는지 구하는 계산입니다.','나누는 분수의 분자와 분모를 바꾼 뒤 곱합니다.','예를 들어 1/2 ÷ 1/4는 1/2 × 4 = 2입니다. 1/2 안에 1/4이 두 개 들어 있습니다.','0으로 나눌 수 없다는 점을 기억하세요.'],
+'소수의 나눗셈':['나누는 수를 자연수로 바꾸면 계산하기 쉽습니다.','두 수에 같은 수를 곱해도 몫은 변하지 않습니다.','0.8 ÷ 0.2 = 8 ÷ 2 = 4입니다.','한쪽 수만 10배 하면 안 됩니다.'],
+'소인수분해':['소수는 약수가 1과 자기 자신뿐인 자연수입니다.','자연수를 소수들의 곱으로 나타내는 것이 소인수분해입니다.','18 = 2 × 9 = 2 × 3²입니다.','1은 소수가 아닙니다.'],
+'문자와 식':['문자는 아직 정해지지 않은 수나 변하는 수를 나타냅니다.','문자와 차수가 같은 항을 동류항이라고 하며 계수를 더하거나 뺍니다.','2x+3x=5x입니다. x와 x²는 동류항이 아닙니다.','2x+3을 5x로 합칠 수 없습니다.'],
+'제곱근과 실수':['제곱해서 a가 되는 수를 a의 제곱근이라고 합니다.','양수 a의 제곱근은 양수와 음수 두 개이고 √a는 양의 제곱근을 뜻합니다.','9의 제곱근은 3과 −3이지만 √9=3입니다.','√a와 a의 제곱근 전체를 구별하세요.'],
+'이차방정식':['미지수의 최고차항이 2차인 방정식입니다.','식을 한쪽으로 모아 인수분해하거나 근의 공식을 사용합니다.','(x−2)(x−3)=0이면 x=2 또는 3입니다.','곱이 0이면 적어도 한 인수가 0입니다.'],
+'일차함수':['한 변수가 변할 때 다른 변수가 일정한 비율로 변하는 함수입니다.','y=ax+b에서 a는 기울기, b는 y절편입니다. a는 0이 아닙니다.','y=2x+1은 x가 1 증가할 때 y가 2 증가합니다.','기울기와 y절편을 혼동하지 마세요.'],
+'이차함수':['y=ax²+bx+c (a≠0) 꼴의 함수입니다.','그래프는 포물선이고 a의 부호에 따라 열린 방향이 달라집니다.','y=(x−2)²+1의 꼭짓점은 (2,1)입니다.','꼭짓점형에서 괄호 안의 부호를 주의하세요.'],
+'다항식':['단항식은 수와 문자의 곱으로 이루어진 식입니다.','다항식은 단항식의 합이며 곱셈에는 분배법칙을 씁니다.','(x+2)²=x²+4x+4입니다.','가운데 항 2ab를 빠뜨리지 마세요.'],
+'품사':['단어를 형태, 기능, 의미 등의 공통된 성질에 따라 분류한 것입니다.','명사, 동사, 형용사 등은 서로 다른 품사입니다.','달리다는 동사이고 아름답다는 형용사입니다.','품사와 문장 성분은 서로 다른 분류입니다.'],
+'문장 성분':['문장 성분은 문장 안에서 각 부분이 맡는 역할입니다.','주어는 주체, 서술어는 동작이나 상태를 나타냅니다.','‘새가 난다’에서 새가는 주어, 난다는 서술어입니다.','단어의 품사와 문장 안의 역할을 구별하세요.'],
+'비유와 상징':['비유는 대상을 다른 대상에 빗대어 표현하는 방법입니다.','직유는 ‘처럼’ 등을 쓰고, 상징은 구체적 대상에 추상적 의미를 담습니다.','‘솜처럼 부드럽다’는 직유입니다. 새벽은 희망을 상징할 수 있습니다.','상징의 의미는 문맥에 따라 달라집니다.'],
+'현재형':['현재형은 반복되는 일이나 일반적인 사실을 나타냅니다.','일반동사의 3인칭 단수 현재형에는 보통 -s 또는 -es를 붙입니다.','I play soccer. / He plays soccer.','주어가 3인칭 단수인지 확인하세요.'],
+'현재진행형':['지금 진행 중인 동작을 나타내는 표현입니다.','주어에 맞는 be동사와 동사-ing를 함께 씁니다.','She is reading. / They are reading.','주어에 따라 am, is, are를 구별하세요.'],
+'과거형':['과거에 일어난 일을 나타냅니다.','규칙동사는 보통 -ed를 붙이고 불규칙동사는 형태가 달라집니다.','I played. / I went.','불규칙동사는 과거형을 따로 익혀야 합니다.'],
+'현재완료':['과거의 일이 현재와 관련됨을 나타냅니다.','have 또는 has와 과거분사를 사용합니다.','She has finished her homework.','3인칭 단수 주어에는 has를 사용합니다.'],
+'물질의 상태 변화':['물질은 고체, 액체, 기체 상태로 존재할 수 있습니다.','고체에서 액체로 변하는 것은 융해, 기체에서 액체로 변하는 것은 액화입니다.','얼음이 녹아 물이 되는 것은 융해입니다.','상태가 바뀌어도 물질 자체의 종류는 유지됩니다.'],
+'원자와 이온':['원자는 원자핵과 전자로 이루어집니다.','전자를 잃으면 양이온, 얻으면 음이온이 됩니다.','중성 원자가 전자 하나를 잃으면 +1 전하를 띱니다.','양성자 수와 전자 수의 차이를 확인하세요.'],
+'인권':['인권은 인간이라는 이유로 누구나 누려야 할 기본 권리입니다.','인권의 보편성은 모든 인간에게 인정된다는 뜻입니다.','차별받지 않을 권리는 인권의 예입니다.','인권은 특정 국적이나 직업에만 한정되지 않습니다.'],
+'시장과 가격':['수요는 소비자가 사고자 하는 양, 공급은 생산자가 팔고자 하는 양입니다.','수요량과 공급량이 일치하는 가격이 균형 가격입니다.','다른 조건이 같을 때 수요가 늘면 균형 가격은 일반적으로 상승합니다.','수요와 공급 중 무엇이 변하는지 구별하세요.']
+};
+let mode='';document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{mode=b.dataset.mode;update()}));
+const content=g('tbContent');
+function update(){let old=content.querySelector('.concept-detail');if(old)old.remove();if(mode!=='concept')return;
+let first=content.querySelector('p');if(!first)return;
+let unit=g('tbUnit').selectedOptions[0]?.textContent.split(' · ').slice(1).join(' · ');let d=details[unit];
+let panel=document.createElement('div');panel.className='concept-detail';panel.style.cssText='margin-top:14px;padding:14px;background:#e7f1ff;border-radius:12px;line-height:1.7';
+let h=document.createElement('h3');h.textContent='📘 개념 이해하기';panel.append(h);
+if(d){['개념의 뜻','핵심 원리','예제로 이해','주의할 점'].forEach((label,i)=>{let p=document.createElement('p');p.textContent=label+' · '+d[i];panel.append(p)})}
+else{let ps=content.querySelectorAll('p');let p=document.createElement('p');p.textContent='핵심 개념을 읽고 위의 예제를 연결해 보세요. 단원별 추가 설명은 준비 중입니다.';panel.append(p)}
+content.append(panel);
+}
+new MutationObserver(()=>{if(mode==='concept'&&!content.querySelector('.concept-detail'))update()}).observe(content,{childList:true});
+g('tbStart').addEventListener('click',()=>{}); 
+})();
 </script></html>
