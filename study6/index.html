@@ -289,7 +289,18 @@ function makeQuestions(u){
 }
 function quiz(deep){
  let u=units[idx];if(!u)return;
- confirmSet=deep?[{q:u[6],opts:u[7],ans:u[8],explain:u[9]||u[2]}]:makeQuestions(u);
+ confirmSet=deep?[{q:u[6],opts:u[7],ans:u[8],explain:u[9]||u[2]}]:makeQuestions(u).slice(0,5);
+ if(!deep){
+ const sub=g('tbSub').value;
+ const pool=names[sub].flat(2).map(n=>resolve(sub,n)).filter(v=>v&&v[0]!==u[0]);
+ const add=(q,answer,wrong,explain)=>{let opts=[answer,...wrong.filter(x=>x&&x!==answer)].filter((x,i,a)=>a.indexOf(x)===i).slice(0,3);if(opts.length<3||confirmSet.some(v=>v.q===q))return;let shift=confirmSet.length%3;opts=opts.slice(shift).concat(opts.slice(0,shift));confirmSet.push({q,opts,ans:opts.indexOf(answer),explain});};
+ if(confirmSet.length<5&&u[6]){if(!confirmSet.some(v=>v.q===u[6]))confirmSet.push({q:u[6],opts:u[7],ans:u[8],explain:u[9]||u[2]});}
+ if(confirmSet.length<5)add('「'+u[0]+'」의 핵심 개념으로 알맞은 것은?',u[1],pool.map(v=>v[1]),u[1]);
+ if(confirmSet.length<5)add('「'+u[0]+'」를 이해하기 위한 예시로 알맞은 것은?',u[2],pool.map(v=>v[2]),u[2]);
+ if(confirmSet.length<5)add('다음 설명과 가장 관련 깊은 단원은? '+u[1],u[0],pool.map(v=>v[0]),u[1]);
+ if(confirmSet.length<5)add('다음 예시가 속하는 단원은? '+u[2],u[0],pool.map(v=>v[0]),u[2]);
+ }
+ 
  confirmIndex=0;correct=0;wrong=[];renderConfirm();
 }
 function renderConfirm(){
