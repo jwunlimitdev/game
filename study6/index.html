@@ -260,4 +260,15 @@ let next=node('button','답 제출 · 다음');next.className='primary';next.dis
 g('examBegin').onclick=()=>{let pool=window.studyPool();let seen=new Set();pool=shuffle(pool).filter(q=>{let k=q.sub+'|'+q.q;if(seen.has(k))return false;seen.add(k);return true});if(pool.length<45){g('examBody').textContent='현재 서로 다른 문제가 45개 미만입니다. 문제은행 보강이 필요합니다.';return}session=pool.slice(0,45);index=0;answers=[];g('examBegin').hidden=true;render()};
 stats();
 })();
+</script><script>
+(()=>{const g=id=>document.getElementById(id),home=g('homeStudy'),exam=g('examStudy'),quiz=g('quiz');
+const nav=document.querySelectorAll('[data-tab]');
+function hideStudy(){home.hidden=true;exam.hidden=true;quiz.classList.add('hidden')}
+nav.forEach(b=>b.addEventListener('click',()=>{if(b.dataset.tab!=='quiz')hideStudy()}));
+const h=document.createElement('button');h.dataset.tab='home';h.textContent='🏠 홈';h.className='active';g('nav').prepend(h);
+h.onclick=()=>{document.querySelectorAll('[data-tab]').forEach(b=>b.classList.toggle('active',b===h));['plan','quiz','timer','memo'].forEach(id=>g(id).classList.add('hidden'));exam.hidden=true;home.hidden=false};
+nav.forEach(b=>b.addEventListener('click',()=>{h.classList.remove('active');if(b.dataset.tab==='quiz'){home.hidden=false;exam.hidden=true}}));
+g('examExit').addEventListener('click',()=>{quiz.classList.add('hidden');home.hidden=false;exam.hidden=true});
+h.click();
+})();
 </script></html>
