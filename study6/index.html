@@ -255,9 +255,11 @@ function saveReview(v){try{localStorage.setItem('jwStudyReview',JSON.stringify(v
 function reviewKey(){return key()+'-'+idx}
 function startReview(){let saved=reviewStore()[reviewKey()];if(!saved||!saved.length)return;reviewMode=true;confirmSet=saved;confirmIndex=0;correct=0;wrong=[];renderConfirm()}
 
+const extraPracticeBank={"소인수분해":[["24의 소인수분해는?","2³×3","2²×3","2×3²"],["45의 소인수는?","3, 5","2, 5","3, 7"],["12와 18의 최대공약수는?","6","3","9"],["8과 12의 최소공배수는?","24","16","48"],["36의 양의 약수 개수는?","9","6","12"]],"정수와 유리수":[["−7+3은?","−4","4","−10"],["(−3)×(−4)는?","12","−12","7"],["−12÷3은?","−4","4","−9"],["−2와 −5 중 큰 수는?","−2","−5","같다"],["|−8|은?","8","−8","0"]],"문자와 식":[["3x+2x는?","5x","6x","5x²"],["x=3일 때 2x+1은?","7","6","8"],["a×4를 간단히 나타내면?","4a","a+4","a⁴"],["6x÷3은?","2x","3x","18x"],["2(x+3)을 전개하면?","2x+6","2x+3","x+6"]],"일차방정식":[["x+5=9의 해는?","4","5","14"],["3x=15의 해는?","5","12","45"],["2x−3=7의 해는?","5","2","4"],["x/4=3의 해는?","12","7","1"],["3x+2=x+10의 해는?","4","6","8"]],"좌표평면":[["(−2,−3)은 어느 사분면인가?","제3사분면","제1사분면","제2사분면"],["(4,2)는 어느 사분면인가?","제1사분면","제2사분면","제4사분면"],["(0,5)는 어느 축 위에 있는가?","y축","x축","어느 축도 아님"],["(−3,0)은 어느 축 위에 있는가?","x축","y축","어느 축도 아님"],["점 (2,−7)의 y좌표는?","−7","2","7"]]};
 function makeQuestions(u){
  let list=[{q:u[3],opts:u[4],ans:u[5],explain:u[9]||u[2]}];
  let sub=g('tbSub').value;
+ if(sub==='수학'&&extraPracticeBank[u[0]]){let rows=extraPracticeBank[u[0]];list=rows.map((r,i)=>{let opts=r.slice(1);let shift=i%3;opts=opts.slice(shift).concat(opts.slice(0,shift));return {q:r[0],opts,ans:opts.indexOf(r[1]),explain:'핵심 개념: '+u[1]+' 정답은 '+r[1]+'입니다.'}});return list;}
  if(sub==='수학'){
  for(let n=1;n<=49;n++){
  let q,ans,ex;
