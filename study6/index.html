@@ -109,6 +109,7 @@ g('chQuiz').onclick=()=>{let x=current();if(!x)return;let d=g('chResult');d.repl
 <p>단원 순서대로 개념을 배우고 확인 퀴즈와 심화 문제에 도전하세요. 교과서 출판사별 순서는 다를 수 있습니다.</p>
 <label>과목 <select id="tbSub"><option>수학</option><option>국어</option><option>영어</option><option>과학</option><option>사회</option></select></label>
 <label>학년 <select id="tbGrade"><option>초6</option><option>중1</option><option>중2</option><option>중3</option><option>고1</option></select></label>
+<label>학기 <select id="tbTerm"><option value="1">1학기</option><option value="2">2학기</option></select></label>
 <select id="tbUnit" aria-label="단원 선택"></select>
 <div id="tbContent"></div><button id="tbStart">확인 퀴즈</button><button id="tbDeep">심화 퀴즈</button><div id="tbQuiz" aria-live="polite"></div>
 <button id="tbNext">다음 단원</button><p id="tbProgress"></p></section>
@@ -160,10 +161,29 @@ const advanced={
 ['선택으로 포기한 최선의 대안 가치란?',['기회비용','매몰비용','한계효용'],0,'기회비용은 포기한 최선의 대안의 가치입니다.']]};
 const grades=['초6','중1','중2','중3','고1'];let units=[],idx=0,progress={};try{progress=JSON.parse(localStorage.getItem('tbProgress')||'{}')}catch(e){}
 function save(){try{localStorage.setItem('tbProgress',JSON.stringify(progress))}catch(e){}}
-function key(){return g('tbSub').value+'-'+g('tbGrade').value}
-function load(){let n=grades.indexOf(g('tbGrade').value),s=g('tbSub').value;units=s==='수학'?math[n]:[other[s][n].concat(advanced[s][n])];g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
+
+const names={
+'수학':[[['분수의 나눗셈','소수의 나눗셈'],['쌓기나무와 공간','원기둥의 겉넓이']],[['소인수분해','문자와 식'],['기본 도형','자료의 정리']],[['유리수와 순환소수','일차부등식','연립일차방정식'],['일차함수','확률']],[['제곱근과 실수','다항식','이차방정식'],['이차함수']],[['다항식','이차방정식'],['이차함수','일차함수']]],
+'국어':[[['중심 문장'],['비유와 상징']],[['품사'],['문장 성분']],[['품사','문장 성분'],['비유와 상징','논증']],[['문장 성분','비유와 상징'],['논증']],[['비유와 상징'],['논증']]],
+'영어':[[['현재형'],['과거형']],[['현재형'],['현재진행형']],[['과거형','현재진행형'],['현재완료']],[['현재완료'],['가정법 과거']],[['가정법 과거'],['현재완료']]],
+'과학':[[['물질의 상태 변화'],['지구의 운동']],[['물질의 상태 변화'],['에너지 전환']],[['원자와 이온'],['지구의 운동','에너지 전환']],[['에너지 전환'],['원자와 이온']],[['운동량'],['에너지 전환']]],
+'사회':[[['민주주의'],['인권']],[['민주주의'],['헌법']],[['인권','헌법'],['수요와 공급']],[['헌법'],['수요와 공급']],[['기회비용'],['수요와 공급']]]]};
+const more={
+'쌓기나무와 공간':['각 층의 쌓기나무 개수를 더합니다.','1층 4개, 2층 2개이면 6개입니다.','1층 3개, 2층 2개이면?',['5개','6개','4개'],0,'세 층에 6개, 4개, 1개가 있다. 모두 몇 개인가?',['10개','11개','12개'],1,'각 층의 개수를 더합니다.'],
+'원기둥의 겉넓이':['두 밑면과 옆면의 넓이를 더합니다.','반지름 1, 높이 2이면 6π입니다.','반지름 1인 원의 넓이는?',['π','2π','4π'],0,'반지름 2, 높이 3인 원기둥의 겉넓이는?',['10π','20π','24π'],1,'2πr²+2πrh=20π입니다.'],
+'일차부등식':['음수로 나누면 부등호 방향이 바뀝니다.','−2x<6이면 x>−3입니다.','2x+1<5의 해는?',['x<2','x>2','x<3'],0,'−3x≥12의 해는?',['x≥−4','x≤−4','x≤4'],1,'−3으로 나누므로 x≤−4입니다.'],
+'연립일차방정식':['두 식을 동시에 만족하는 해를 구합니다.','x+y=5, x−y=1이면 x=3, y=2입니다.','x+y=4, x−y=2일 때 x는?',['2','3','4'],1,'2x+y=7, x−y=2일 때 x는?',['2','3','4'],1,'두 식을 더하면 3x=9입니다.'],
+'확률':['같은 가능성의 결과에서 확률은 원하는 경우의 수를 전체 경우의 수로 나눈 값입니다.','주사위에서 짝수의 확률은 3/6입니다.','주사위에서 6이 나올 확률은?',['1/6','1/3','1/2'],0,'주사위 두 개의 합이 2일 확률은?',['1/6','1/12','1/36'],2,'36가지 중 (1,1) 한 가지입니다.'],
+'기본 도형':['삼각형의 내각의 합은 180°입니다.','60°와 70°가 주어지면 나머지는 50°입니다.','두 각이 40°, 60°일 때 나머지는?',['70°','80°','90°'],1,'세 각이 2:3:4일 때 가장 큰 각은?',['60°','70°','80°'],2,'180÷9×4=80°입니다.'],
+'자료의 정리':['평균은 자료의 합을 개수로 나눈 값입니다.','2, 4, 6의 평균은 4입니다.','2, 4, 6의 평균은?',['3','4','5'],1,'4개 수의 평균이 7이고 세 수가 5, 6, 8이면 나머지는?',['7','8','9'],2,'28−19=9입니다.']};
+const mathUnits=math.flat(2);
+function key(){return g('tbSub').value+'-'+g('tbGrade').value+'-'+g('tbTerm').value}
+function load(){let n=grades.indexOf(g('tbGrade').value),t=Number(g('tbTerm').value)-1,s=g('tbSub').value;
+units=names[s][n][t].map(name=>{if(s==='수학'){let u=mathUnits.find(x=>x[0]===name);return u||(more[name]?[name,...more[name]]:null)}
+let j=other[s].findIndex(x=>x[0]===name);return j<0?null:other[s][j].concat(advanced[s][j]);}).filter(Boolean);
+g('tbUnit').replaceChildren();units.forEach((u,i)=>{let o=document.createElement('option');o.value=i;o.textContent=(i+1)+'단원 · '+u[0];g('tbUnit').append(o)});idx=0;show()}
 function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent').replaceChildren();[['핵심 개념',u[1]],['예제와 설명',u[2]]].forEach(([a,b])=>{let p=document.createElement('p');let t=document.createElement('strong');t.textContent=a+' · ';p.append(t,document.createTextNode(b));g('tbContent').append(p)});g('tbQuiz').replaceChildren();g('tbDeep').hidden=u.length<10;g('tbNext').disabled=idx>=units.length-1;g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}
 function quiz(deep){let u=units[idx],q=deep?6:3,d=g('tbQuiz');d.replaceChildren();let p=document.createElement('h3');p.textContent=(deep?'심화 · ':'확인 · ')+u[q];d.append(p);u[q+1].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(x=>x.disabled=true);let t=document.createElement('p');let ok=i===u[q+2];t.textContent=(ok?'정답! ':'오답. 정답: '+u[q+1][u[q+2]]+' · ')+(u[9]||u[2]);d.append(t);if(ok){progress[key()+'-'+idx]=true;save();g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}};d.append(b)})}
-g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
+g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbTerm').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
 })();</script>
 </html>
