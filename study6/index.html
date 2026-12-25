@@ -195,6 +195,8 @@ for(const row of rows){other[subject].push(row.slice(0,6));advanced[subject].pus
 names[subject][2]=[[rows[0][0]],[rows[1][0]]];
 }
 const mathUnits=math.flatMap(x=>Array.isArray(x[0])?x:[x]);
+function resolve(sub,name){if(sub==='수학'){let u=mathUnits.find(x=>x[0]===name);return u||(more[name]?[name,...more[name]]:null)}let j=other[sub].findIndex(x=>x[0]===name);return j<0?null:other[sub][j].concat(advanced[sub][j])}
+window.studyPool=()=>Object.keys(names).flatMap(sub=>names[sub].flatMap((terms,grade)=>terms.flatMap((units,term)=>units.flatMap(name=>{let u=resolve(sub,name);return u?[3,6].map(i=>({sub,grade:grades[grade],term:term+1,unit:name,q:u[i],opts:u[i+1],ans:u[i+2],explain:u[9]||u[2]})):[]}))));
 function key(){return g('tbSub').value+'-'+g('tbGrade').value+'-'+g('tbTerm').value}
 function load(){let n=grades.indexOf(g('tbGrade').value),t=Number(g('tbTerm').value)-1,s=g('tbSub').value;
 units=names[s][n][t].map(name=>{if(s==='수학'){let u=mathUnits.find(x=>x[0]===name);return u||(more[name]?[name,...more[name]]:null)}
@@ -215,5 +217,47 @@ const nav=document.querySelector('[data-tab="quiz"]');nav.textContent='🧠 학�
 g('tbStart').textContent='확인 퀴즈 풀기';g('tbDeep').textContent='심화 퀴즈 풀기';
 g('tbStart').addEventListener('click',()=>g('tbQuiz').scrollIntoView({block:'nearest'}));
 g('tbDeep').addEventListener('click',()=>g('tbQuiz').scrollIntoView({block:'nearest'}));
+})();
+</script><style>
+#homeStudy .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}
+#homeStudy .tiles button{text-align:left;min-height:100px;background:#edf2ff;border:1px solid #cbd8f8}
+#homeStudy .tiles strong{display:block;font-size:19px;margin-bottom:5px}
+#homeStudy .tiles small{display:block;font-weight:400}
+#homeStudy .intro{background:#e8f1ff;padding:16px;border-radius:14px}
+#examStudy button{margin:4px 0}#examStudy .answer{display:block;width:100%;text-align:left}
+#textbook label{font-weight:600}#textbook #tbContent{background:#f2f6ff;padding:12px;border-radius:12px}
+</style>
+<section id="homeStudy"><h2>🏠 학습 홈</h2>
+<div class="intro"><strong>오늘도 한 단원씩 성장!</strong><p>원하는 학습관을 고르고 학년과 학기를 선택하세요.</p><p id="homeStat"></p></div>
+<div class="tiles">
+<button data-mode="concept"><strong>🔎 개념탐구</strong><small>교과 개념과 예제부터 이해하기</small></button>
+<button data-mode="deep"><strong>🧠 심화정석</strong><small>응용·심화 문제에 도전하기</small></button>
+<button data-mode="school"><strong>🎯 내신정복</strong><small>단원별 확인과 오답 복습</small></button>
+<button data-mode="exam"><strong>📝 45문제 모의고사</strong><small>전 과목 실전 연습과 채점</small></button>
+</div><p>※ 현재 수록된 교과 개념을 바탕으로 한 학습 자료입니다. 교과서 전체 내용은 아직 수록되지 않았습니다.</p></section>
+<section id="examStudy" hidden><h2>📝 45문제 모의고사</h2><p>수록 문제에서 무작위로 45문제를 출제합니다. 답을 고른 뒤 다음 문제로 이동하세요.</p>
+<button id="examBegin" class="primary">시험 시작</button><button id="examExit">학습 홈</button><div id="examBody" aria-live="polite"></div></section>
+<script>
+(()=>{const g=id=>document.getElementById(id),quiz=g('quiz'),home=g('homeStudy'),exam=g('examStudy');
+const nav=document.querySelector('[data-tab="quiz"]');nav.textContent='📚 학습 홈';
+quiz.before(home,exam);quiz.classList.add('hidden');
+let mode='home',session=[],index=0,answers=[],picked=null;
+function stats(){let n=0;try{n=Object.keys(JSON.parse(localStorage.getItem('tbProgress')||'{}')).length}catch(e){}g('homeStat').textContent='완료한 단원: '+n+'개'}
+function homeView(){home.hidden=false;exam.hidden=true;quiz.classList.add('hidden');mode='home';stats()}
+function learn(m){mode=m;home.hidden=true;exam.hidden=true;quiz.classList.remove('hidden');g('tbStart').hidden=m==='deep';g('tbDeep').hidden=m==='concept';g('tbNext').hidden=false;
+g('textbook').querySelector('h2').textContent=m==='concept'?'🔎 개념탐구':m==='deep'?'🧠 심화정석':'🎯 내신정복';
+g('tbContent').scrollIntoView({block:'nearest'});}
+let back=document.createElement('button');back.textContent='← 학습 홈';back.onclick=homeView;g('textbook').prepend(back);
+home.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{let m=b.dataset.mode;if(m==='exam'){home.hidden=true;quiz.classList.add('hidden');exam.hidden=false;mode=m}else learn(m)});
+nav.addEventListener('click',homeView);
+g('examExit').onclick=homeView;
+function shuffle(a){a=a.slice();for(let i=a.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+function node(tag,t){let e=document.createElement(tag);e.textContent=t;return e}
+function render(){let d=g('examBody');d.replaceChildren();if(index>=session.length){let score=answers.filter(x=>x.ok).length;d.append(node('h3','시험 결과: '+score+' / 45문제'));let wrong=answers.filter(x=>!x.ok);d.append(node('p','오답 '+wrong.length+'개'));wrong.forEach(x=>d.append(node('p',x.sub+' · '+x.unit+' — '+x.q+' 정답: '+x.opts[x.ans]+' / '+x.explain)));g('examBegin').hidden=false;return}
+let q=session[index];d.append(node('p',(index+1)+' / 45 · '+q.sub+' · '+q.unit),node('h3',q.q));picked=null;
+q.opts.forEach((v,i)=>{let b=node('button',(i+1)+'. '+v);b.className='answer';b.onclick=()=>{picked=i;d.querySelectorAll('.answer').forEach(x=>x.classList.remove('active'));b.classList.add('active');next.disabled=false};d.append(b)});
+let next=node('button','답 제출 · 다음');next.className='primary';next.disabled=true;next.onclick=()=>{if(picked===null)return;answers.push({...q,ok:picked===q.ans});index++;render()};d.append(next)}
+g('examBegin').onclick=()=>{let pool=window.studyPool();let seen=new Set();pool=shuffle(pool).filter(q=>{let k=q.sub+'|'+q.q;if(seen.has(k))return false;seen.add(k);return true});if(pool.length<45){g('examBody').textContent='현재 서로 다른 문제가 45개 미만입니다. 문제은행 보강이 필요합니다.';return}session=pool.slice(0,45);index=0;answers=[];g('examBegin').hidden=true;render()};
+stats();
 })();
 </script></html>
