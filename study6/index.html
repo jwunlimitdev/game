@@ -204,4 +204,16 @@ function show(){idx=Number(g('tbUnit').value)||0;let u=units[idx];g('tbContent')
 function quiz(deep){let u=units[idx],q=deep?6:3,d=g('tbQuiz');d.replaceChildren();let p=document.createElement('h3');p.textContent=(deep?'심화 · ':'확인 · ')+u[q];d.append(p);u[q+1].forEach((v,i)=>{let b=document.createElement('button');b.textContent=(i+1)+'. '+v;b.style.margin='4px';b.onclick=()=>{d.querySelectorAll('button').forEach(x=>x.disabled=true);let t=document.createElement('p');let ok=i===u[q+2];t.textContent=(ok?'정답! ':'오답. 정답: '+u[q+1][u[q+2]]+' · ')+(u[9]||u[2]);d.append(t);if(ok){progress[key()+'-'+idx]=true;save();g('tbProgress').textContent='학습 완료: '+Object.keys(progress).filter(k=>k.startsWith(key()+'-')).length+' / '+units.length}};d.append(b)})}
 g('tbSub').onchange=load;g('tbGrade').onchange=load;g('tbTerm').onchange=load;g('tbUnit').onchange=show;g('tbStart').onclick=()=>quiz(false);g('tbDeep').onclick=()=>quiz(true);g('tbNext').onclick=()=>{if(idx+1<units.length){g('tbUnit').value=idx+1;show()}};load();
 })();</script>
-</html>
+<script>
+(()=>{const g=id=>document.getElementById(id);
+// The quiz tab now uses the curriculum selector instead of the unfiltered question bank.
+const quiz=g('quiz'), book=g('textbook');
+for(const id of ['qs','newq','score','question','feedback','next'])g(id).hidden=true;
+const style=document.createElement('style');style.textContent='#quiz > [hidden]{display:none!important} #textbook{box-shadow:none;padding:8px;margin:0} #tbQuiz button{display:block;width:100%;text-align:left;margin:6px 0!important}';document.head.append(style);
+quiz.append(book);
+const nav=document.querySelector('[data-tab="quiz"]');nav.textContent='🧠 학습·퀴즈';
+g('tbStart').textContent='확인 퀴즈 풀기';g('tbDeep').textContent='심화 퀴즈 풀기';
+g('tbStart').addEventListener('click',()=>g('tbQuiz').scrollIntoView({block:'nearest'}));
+g('tbDeep').addEventListener('click',()=>g('tbQuiz').scrollIntoView({block:'nearest'}));
+})();
+</script></html>
