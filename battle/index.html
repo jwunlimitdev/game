@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>배틀게임</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; justify-content: center; align-items: center;
+    background: #1b1f2a; color: #eee; font-family: system-ui, sans-serif;
+  }
+  .wrap { width: min(420px, 95vw); background: #252b3b; border-radius: 16px; padding: 20px; box-shadow: 0 8px 30px rgba(0,0,0,.4); }
+  h1 { margin: 0 0 16px; text-align: center; font-size: 1.6rem; }
+  .fighter { margin-bottom: 14px; }
+  .name { display: flex; justify-content: space-between; font-weight: bold; margin-bottom: 4px; }
+  .bar { height: 18px; background: #3a4258; border-radius: 9px; overflow: hidden; }
+  .fill { height: 100%; width: 100%; transition: width .4s; }
+  .player .fill { background: #4caf50; }
+  .enemy .fill { background: #e53935; }
+  .actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0; }
+  button {
+    padding: 12px 0; border: none; border-radius: 10px; font-size: 1rem; font-weight: bold;
+    color: #fff; cursor: pointer; background: #3f51b5;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:disabled { opacity: .4; cursor: default; }
+  #restart { width: 100%; background: #ff9800; color: #222; display: none; }
+  #log {
+    height: 150px; overflow-y: auto; background: #1b1f2a; border-radius: 10px; padding: 10px;
+    font-size: .9rem; line-height: 1.5;
+  }
+  #log p { margin: 0 0 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>배틀게임</h1>
+
+  <div class="fighter player">
+    <div class="name"><span>나</span><span id="pHp"></span></div>
+    <div class="bar"><div class="fill" id="pFill"></div></div>
+  </div>
+
+  <div class="fighter enemy">
+    <div class="name"><span>적</span><span id="eHp"></span></div>
+    <div class="bar"><div class="fill" id="eFill"></div></div>
+  </div>
+
+  <div class="actions">
+    <button id="atk">공격</button>
+    <button id="def">방어</button>
+    <button id="heal">회복</button>
+  </div>
+
+  <button id="restart">다시 시작</button>
+  <div id="log"></div>
+</div>
+
+<script>
+  const MAX_HP = 100;
+  let p, e, guard, healsLeft, over;
+
+  const $ = id => document.getElementById(id);
+  const rand = (a, b) => Math.floor(Math.random() * (b - a + 1)) + a;
+
+  function init() {
+    p = { hp: MAX_HP }; e = { hp: MAX_HP };
+    guard = false; healsLeft = 3; over = false;
+    $('log').innerHTML = '';
+    $('restart').style.display = 'none';
+    log('전투 시작! 적이 나타났습니다.');
+    render();
+  }
+
+  function log(msg) {
+    const p = document.createElement('p');
+    p.textContent = msg;
+    $('log').prepend(p);
+  }
+
+  function render() {
+    $('pHp').textContent = `${Math.max(p.hp, 0)} / ${MAX_HP}`;
+    $('eHp').textContent = `${Math.max(e.hp, 0)} / ${MAX_HP}`;
+    $('pFill').style.width = (Math.max(p.hp, 0) / MAX_HP * 100) + '%';
+    $('eFill').style.width = (Math.max(e.hp, 0) / MAX_HP * 100) + '%';
+    $('heal').textContent = `회복 (${healsLeft})`;
+    $('heal').disabled = healsLeft <= 0 || over;
+    $('atk').disabled = over;
+    $('def').disabled = over;
+  }
+
+  function enemyTurn() {
+    const r = Math.random();
+    if (r < 0.2) {
+      const h = rand(10, 15);
+      e.hp = Math.min(MAX_HP, e.hp + h);
+      log(`적이 회복해서 HP ${h} 회복했습니다.`);
+    } else {
+      let dmg = rand(8, 18);
+      if (guard) { dmg = Math.floor(dmg / 2); log('방어 중! 피해가 절반으로 줄었습니다.'); }
+      p.hp -= dmg;
+      log(`적의 공격! ${dmg} 피해를 받았습니다.`);
+    }
+    guard = false;
+  }
+
+  function checkEnd() {
+    if (e.hp <= 0) { over = true; log('승리! 적을 쓰러뜨렸습니다.'); }
+    else if (p.hp <= 0) { over = true; log('패배... 쓰러졌습니다.'); }
+    if (over) $('restart').style.display = 'block';
+    render();
+  }
+
+  function turn(action) {
+    if (over) return;
+    if (action === 'attack') {
+      const dmg = rand(12, 22);
+      e.hp -= dmg;
+      log(`공격! 적에게 ${dmg} 피해를 줬습니다.`);
+    } else if (action === 'defend') {
+      guard = true;
+      log('방어 태세를 취했습니다.');
+    } else if (action === 'heal') {
+      healsLeft--;
+      const h = rand(15, 25);
+      p.hp = Math.min(MAX_HP, p.hp + h);
+      log(`회복! HP ${h} 회복했습니다.`);
+    }
+    if (e.hp > 0) enemyTurn();
+    checkEnd();
+  }
+
+  $('atk').onclick = () => turn('attack');
+  $('def').onclick = () => turn('defend');
+  $('heal').onclick = () => turn('heal');
+  $('restart').onclick = init;
+
+  init();
+</script>
+</body>
+</html>
